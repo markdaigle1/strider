@@ -261,6 +261,29 @@
     vertical-align:1px;
   }
 
+  /* v6.3 preview: walking trails — neutral pale chip, grey card edge,
+     and the show/hide row in the Trails header. */
+  .chip.Foot{ background:#d8dee2; }
+  .card.foot{ border-left-color:#8d99a3; }
+  .card.selected.foot{ border-left-color:var(--gold); }
+  #footToggleRow{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-top:10px;
+    font-size:14px;
+    color:var(--text-dim);
+    cursor:pointer;
+    touch-action:manipulation;
+  }
+  #footToggleRow input{
+    width:19px;
+    height:19px;
+    margin:0;
+    accent-color:var(--gold);
+    cursor:pointer;
+  }
+
   /* ---------- Offline packs (v2) ---------- */
   #packBanner{
     position:absolute;
@@ -948,6 +971,7 @@
       <h2>Trails</h2>
       <div id="summary">Nothing loaded yet.</div>
       <div id="honestNote">Difficulty chips are <strong>derived from map data — not a trail rating</strong>. Always judge the ground in front of you.</div>
+      <label id="footToggleRow"><input type="checkbox" id="footToggle" checked> <span>Walking trails</span></label>
     </div>
     <div id="packsBox">
       <button id="downloadPackBtn" type="button">Download this area as a pack</button>
@@ -1026,7 +1050,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.2";
+var APP_VERSION = "v6.3";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -1050,7 +1074,8 @@ var state = {
   trailhead: null,    /* [lng, lat] of the selected trail's trailhead (v3) */
   trailheadFor: null, /* trail id the trailhead belongs to */
   trailheadLabel: "", /* trail name for the send-to-phone link */
-  trailheadSeq: 0     /* guards async trailhead lookups */
+  trailheadSeq: 0,    /* guards async trailhead lookups */
+  hideFoot: false     /* v6.3 preview: walking trails hidden (persisted) */
 };
 
 var els = {
@@ -1077,7 +1102,8 @@ var els = {
   qrModal: document.getElementById("qrModal"),
   qrCanvasWrap: document.getElementById("qrCanvasWrap"),
   qrCoords: document.getElementById("qrCoords"),
-  qrCloseBtn: document.getElementById("qrCloseBtn")
+  qrCloseBtn: document.getElementById("qrCloseBtn"),
+  footToggle: document.getElementById("footToggle")
 };
 
 /* ---------------- Map ---------------- */
@@ -1214,11 +1240,15 @@ map.on("load", function () {
     data: { type: "FeatureCollection", features: [] }
   });
 
-  /* Soft casing under every trail line so lines read on any basemap. */
+  /* Soft casing under every vehicle trail line so lines read on any
+     basemap. Foot trails are excluded — they get their own thin
+     dotted layer below, with no casing. Features with no cls at all
+     (packs saved before v6.3) count as vehicle trails here. */
   map.addLayer({
     id: "trails-casing",
     type: "line",
     source: "trails",
+    filter: ["!=", ["get", "cls"], "foot"],
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
       "line-color": "#10151a",
@@ -1227,11 +1257,34 @@ map.on("load", function () {
     }
   });
 
+  /* v6.3 preview: walking trails — a thin dotted line in a neutral
+     pale colour, never a difficulty colour, drawn below the vehicle
+     trails. One source feeds both modes, so this covers online and
+     pack trails alike. */
+  map.addLayer({
+    id: "trails-foot",
+    type: "line",
+    source: "trails",
+    filter: ["==", ["get", "cls"], "foot"],
+    layout: {
+      "line-cap": "round",
+      "line-join": "round",
+      visibility: state.hideFoot ? "none" : "visible"
+    },
+    paint: {
+      "line-color": "#d8dee2",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.2, 13, 2, 16, 3],
+      "line-dasharray": [2, 2],
+      "line-opacity": 0.9
+    }
+  });
+
   /* Trail lines, coloured by derived difficulty. */
   map.addLayer({
     id: "trails-line",
     type: "line",
     source: "trails",
+    filter: ["!=", ["get", "cls"], "foot"],
     layout: { "line-cap": "round", "line-join": "round" },
     paint: {
       "line-color": ["match", ["get", "difficulty"],
@@ -1270,6 +1323,20 @@ map.on("load", function () {
     map.getCanvas().style.cursor = "pointer";
   });
   map.on("mouseleave", "trails-line", function () {
+    map.getCanvas().style.cursor = "";
+  });
+
+  /* Foot trails select exactly like vehicle trails — the detail box,
+     trailhead pin and directions all work the same. */
+  map.on("click", "trails-foot", function (e) {
+    if (e.features && e.features.length) {
+      selectTrail(e.features[0].properties.id, false);
+    }
+  });
+  map.on("mouseenter", "trails-foot", function () {
+    map.getCanvas().style.cursor = "pointer";
+  });
+  map.on("mouseleave", "trails-foot", function () {
     map.getCanvas().style.cursor = "";
   });
 
@@ -1497,6 +1564,7 @@ function handleOverpassResult(json) {
         surface: tags.surface || "",
         tracktype: tags.tracktype || "",
         fourwd: tags["4wd_only"] === "yes",
+        cls: classifyTrail(tags),
         difficulty: deriveDifficulty(tags),
         lengthKm: Math.round(lengthKm * 1000) / 1000
       }
@@ -1521,28 +1589,62 @@ function handleOverpassResult(json) {
 /* ---------------- Cards + selection ---------------- */
 
 function renderCards(features) {
+  /* v6.3 preview: with walking trails hidden, foot trails leave the
+     list (their map layer hides too — see applyFootVisibility). */
+  var visible = features;
+  if (state.hideFoot) {
+    visible = [];
+    for (var v = 0; v < features.length; v++) {
+      if (features[v].properties.cls !== "foot") visible.push(features[v]);
+    }
+  }
+
+  if (!visible.length) {
+    els.summary.textContent = "Only walking trails here.";
+    els.cards.innerHTML =
+      '<div class="stateBox"><span class="big">Only walking trails here</span>' +
+      'Everything mapped in this ' + (state.mode === "pack" ? "pack" : "view") +
+      ' is a walking trail, and walking trails are hidden right now. ' +
+      'Tick <strong>“Walking trails”</strong> above to see them.</div>';
+    syncTrailsEmpty();
+    return;
+  }
+
   var totalKm = 0;
-  for (var i = 0; i < features.length; i++) totalKm += features[i].properties.lengthKm;
-  els.summary.textContent = features.length + (features.length === 1 ? " trail" : " trails") +
+  for (var i = 0; i < visible.length; i++) totalKm += visible[i].properties.lengthKm;
+  els.summary.textContent = visible.length + (visible.length === 1 ? " trail" : " trails") +
     " · " + totalKm.toFixed(1) + " km" +
     (state.mode === "pack" ? " in this pack" : " mapped in this view");
 
   var html = "";
-  for (var j = 0; j < features.length; j++) {
-    var p = features[j].properties;
+  for (var j = 0; j < visible.length; j++) {
+    var p = visible[j].properties;
     var name = p.name ? escapeHtml(p.name) : "Unnamed track";
     var meta = fmtLength(p.lengthKm) + " · " +
       (p.surface ? "Surface: " + escapeHtml(p.surface) : "Surface unknown");
     if (p.tracktype) meta += " · Track grade: " + escapeHtml(p.tracktype.replace("grade", ""));
     if (p.fourwd) name += '<span class="tag4wd">4WD ONLY</span>';
-    html +=
-      '<div class="card diff-' + p.difficulty + '" data-id="' + p.id + '" role="button" tabindex="0">' +
-        '<div class="row"><div>' +
-          '<div class="name">' + name + '</div>' +
-          '<div class="meta">' + meta + '</div>' +
-        '</div>' +
-        '<span class="chip ' + p.difficulty + '">' + p.difficulty + '</span></div>' +
-      '</div>';
+    if (p.cls === "foot") {
+      /* Walking trail: no difficulty chip — an "On foot" chip and a
+         neutral card edge say what this line is for. */
+      html +=
+        '<div class="card foot" data-id="' + p.id + '" role="button" tabindex="0">' +
+          '<div class="row"><div>' +
+            '<div class="name">' + name + '</div>' +
+            '<div class="meta">' + meta + '</div>' +
+          '</div>' +
+          '<span class="chip Foot">On foot</span></div>' +
+        '</div>';
+    } else {
+      html +=
+        '<div class="card diff-' + p.difficulty + '" data-id="' + p.id + '" role="button" tabindex="0">' +
+          '<div class="row"><div>' +
+            '<div class="name">' + name + '</div>' +
+            '<div class="meta">' + meta + '</div>' +
+          '</div>' +
+          '<span class="chip ' + p.difficulty + '">' + p.difficulty + '</span></div>' +
+        '</div>';
+    }
   }
   els.cards.innerHTML = html;
 
@@ -1723,6 +1825,24 @@ function buildBaseQuery(bounds) {
     "out geom;";
 }
 
+/* v6.3 preview: wheels or boots? OpenStreetMap mixes driving tracks
+   with walking paths, and the difficulty chip says nothing about
+   which is which (field catch, Dec 25: listed "trails" that turned
+   out to be walking trails). Classify from the way's own tags:
+   a path-type highway is for feet unless motor vehicles are
+   explicitly allowed, and a "no motor vehicles" tag makes even a
+   track a foot trail. Everything else is a vehicle trail. */
+var FOOT_HIGHWAYS = { path: 1, footway: 1, cycleway: 1, bridleway: 1,
+                      pedestrian: 1, steps: 1 };
+function classifyTrail(tags) {
+  var highway = (tags.highway || "").toLowerCase();
+  var motor = (tags.motor_vehicle || "").toLowerCase();
+  var vehicle = (tags.vehicle || "").toLowerCase();
+  if (motor === "no" || vehicle === "no") return "foot";
+  if (FOOT_HIGHWAYS[highway]) return (motor === "yes") ? "vehicle" : "foot";
+  return "vehicle";
+}
+
 /* Same trail conversion the online search does — ways to GeoJSON
    features with derived difficulty — minus the panel/map updates. */
 function convertTrailElements(json) {
@@ -1744,6 +1864,7 @@ function convertTrailElements(json) {
         surface: tags.surface || "",
         tracktype: tags.tracktype || "",
         fourwd: tags["4wd_only"] === "yes",
+        cls: classifyTrail(tags),
         difficulty: deriveDifficulty(tags),
         lengthKm: Math.round(lengthKm * 1000) / 1000
       }
@@ -4678,7 +4799,9 @@ function onTrailSelected(id) {
   if (!feature) { clearTrailhead(); return; }
 
   state.trailheadLabel = feature.properties.name || "Trailhead";
-  els.tdName.textContent = feature.properties.name || "Unnamed track";
+  /* v6.3 preview: a walking trail says so right in its detail head. */
+  els.tdName.innerHTML = escapeHtml(feature.properties.name || "Unnamed track") +
+    (feature.properties.cls === "foot" ? ' <span class="chip Foot">On foot</span>' : "");
   els.trailDetail.hidden = false;
   syncTrailsEmpty();
   els.trailDetail.classList.remove("ready");
@@ -5027,6 +5150,43 @@ els.qrCloseBtn.addEventListener("click", closeQrModal);
 els.qrModal.addEventListener("click", function (e) {
   if (e.target === els.qrModal) closeQrModal();
 });
+
+/* v6.3 preview: the "Walking trails" show/hide toggle. One new
+   storage key — localStorage "trailwatch.hideFoot.v1" ("1" = hidden);
+   default is shown. Hiding takes foot trails out of the list and
+   hides their dotted map layer; showing brings both back. */
+var HIDE_FOOT_KEY = "trailwatch.hideFoot.v1";
+function loadHideFoot() {
+  try { return localStorage.getItem(HIDE_FOOT_KEY) === "1"; } catch (e) { return false; }
+}
+function saveHideFoot() {
+  try { localStorage.setItem(HIDE_FOOT_KEY, state.hideFoot ? "1" : "0"); } catch (e) { /* the choice just will not persist */ }
+}
+function applyFootVisibility() {
+  if (typeof map !== "undefined" && map.getLayer && map.getLayer("trails-foot")) {
+    map.setLayoutProperty("trails-foot", "visibility", state.hideFoot ? "none" : "visible");
+  }
+}
+state.hideFoot = loadHideFoot();
+if (els.footToggle) {
+  els.footToggle.checked = !state.hideFoot;
+  els.footToggle.addEventListener("change", function () {
+    state.hideFoot = !els.footToggle.checked;
+    saveHideFoot();
+    applyFootVisibility();
+    /* If the open detail is a walking trail that just got hidden,
+       close it — its line and card are both gone now. */
+    if (state.hideFoot && state.selectedId !== null) {
+      var sel = findFeature(state.selectedId);
+      if (sel && sel.properties.cls === "foot") {
+        state.selectedId = null;
+        updateSelectedLayers();
+        clearTrailhead();
+      }
+    }
+    if (state.features.length) renderCards(state.features);
+  });
+}
 
 /* Check storage up front: if IndexedDB is unavailable, say so in
    plain language and disable pack downloads — never fail silently. */

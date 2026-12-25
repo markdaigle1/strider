@@ -252,14 +252,18 @@
   /* ---------- Offline packs (v2) ---------- */
   #packBanner{
     position:absolute;
-    top:12px;
+    bottom:12px;
     left:50%;
     transform:translateX(-50%);
     z-index:4;
     display:flex;
     align-items:center;
     gap:14px;
-    max-width:94%;
+    /* Round 4: the banner rides at the bottom of the map. The side
+       clearance (170px each side) keeps it clear of the Start button
+       and scale control (bottom-left) and the attribution (bottom-right)
+       in both orientations. */
+    max-width:calc(100% - 340px);
     background:rgba(20,26,31,.93);
     border:1.5px solid var(--gold);
     border-radius:12px;
@@ -615,32 +619,28 @@
   main.map-full #panel,
   main.map-full #splitDivider{ display:none; }
   main.map-full #mapWrap{ flex:1 1 auto !important; }
-  /* Round 3: the map's top block — the three buttons in a row across
-     the top, conditions bar directly underneath, one compact block */
+  /* Round 4: the map's top block — one row across the top holding the
+     three buttons and the conditions chip, all at one uniform height.
+     The block never moves: the pack banner lives at the bottom now. */
   #mapTopBlock{
     position:absolute;
     top:12px; left:12px;
     z-index:5;
     max-width:calc(100% - 76px);
-    display:flex;
-    flex-direction:column;
-    gap:8px;
     pointer-events:none;
-    transition:top .18s ease;
   }
-  /* While the offline-pack banner is showing, the block drops below it */
-  #mapWrap.pack-open #mapTopBlock{ top:104px; }
   #mapBtnRow{
     display:flex;
     flex-direction:row;
     flex-wrap:wrap;
+    align-items:stretch;
     gap:8px;
     pointer-events:none;
   }
-  #mapBtnRow > button{ pointer-events:auto; }
+  #mapBtnRow > button{ pointer-events:auto; min-height:46px; }
   /* Full-screen toggle, first in the top row */
   #fsBtn{
-    width:46px; height:46px;
+    width:46px;
     padding:0;
     display:flex; align-items:center; justify-content:center;
     background:rgba(27,35,42,.88);
@@ -656,7 +656,6 @@
 
   /* Satellite toggle, in the top row next to the full-screen button */
   #satBtn{
-    height:46px;
     padding:0 14px;
     display:flex; align-items:center; justify-content:center;
     background:rgba(27,35,42,.88);
@@ -675,7 +674,6 @@
   /* ---------- v6 preview round 2 ---------- */
   /* Note button, in the top row next to the satellite button */
   #noteBtn{
-    height:46px;
     padding:0 14px;
     display:flex; align-items:center; justify-content:center;
     background:rgba(27,35,42,.88);
@@ -716,9 +714,9 @@
     background:#fff;
     border-radius:50%;
   }
-  /* Conditions bar: daylight + weather, under the button row */
+  /* Conditions chip: daylight + weather, in the top row right of the
+     Note button. Its two lines set the row's uniform height. */
   #condBar{
-    align-self:flex-start;
     max-width:min(78vw,340px);
     background:rgba(27,35,42,.88);
     border:1px solid var(--line);
@@ -881,10 +879,10 @@
         </button>
         <button id="satBtn" type="button" aria-label="Satellite view" aria-pressed="false" title="Satellite view"><span id="satBtnLabel">Satellite</span></button>
         <button id="noteBtn" type="button" aria-label="Add a note pin" aria-pressed="false" title="Add a note pin">Note</button>
-      </div>
-      <div id="condBar" hidden>
-        <div id="dayChip"></div>
-        <div id="wxChip"></div>
+        <div id="condBar" hidden>
+          <div id="dayChip"></div>
+          <div id="wxChip"></div>
+        </div>
       </div>
     </div>
     <button id="findBtn" type="button">Find trails here</button>
@@ -4994,19 +4992,6 @@ initDB().then(function () {
   var divider = document.getElementById("splitDivider");
   var fsBtn = document.getElementById("fsBtn");
   if (!mainEl || !mapWrap || !panel || !divider || !fsBtn) return;
-
-  /* Round 3: while the offline-pack banner is visible, #mapWrap carries
-     .pack-open so the map's top block drops below the banner (CSS rule).
-     The banner's hidden attribute is the only state watched; nothing
-     about pack behaviour changes. */
-  var packBannerEl = document.getElementById("packBanner");
-  function syncPackOpen() {
-    mapWrap.classList.toggle("pack-open", !!(packBannerEl && !packBannerEl.hidden));
-  }
-  if (packBannerEl && window.MutationObserver) {
-    new MutationObserver(syncPackOpen).observe(packBannerEl, { attributes: true, attributeFilter: ["hidden"] });
-    syncPackOpen();
-  }
 
   var mq = window.matchMedia("(max-width: 820px)");
   function isPortrait() { return mq.matches; }

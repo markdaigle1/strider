@@ -152,6 +152,18 @@
     -webkit-overflow-scrolling:touch;
   }
 
+  /* v6.2 preview: trails list empty — slim strip, My packs gets the room */
+  #panel.trails-empty #cards{
+    flex:0 0 auto;
+    max-height:148px;
+    padding:8px 12px;
+  }
+  #panel.trails-empty .stateBox{ padding:10px 12px; }
+  #panel.trails-empty #packsBox{
+    flex:1 1 auto;
+    max-height:none;
+  }
+
   /* Panel states */
   .stateBox{
     padding:22px 16px;
@@ -931,7 +943,7 @@
 
   <div id="splitDivider" role="separator" aria-label="Drag to resize the map and the list"><span class="grip"></span></div>
 
-  <aside id="panel">
+  <aside id="panel" class="trails-empty">
     <div id="panelHead">
       <h2>Trails</h2>
       <div id="summary">Nothing loaded yet.</div>
@@ -958,9 +970,7 @@
     <div id="cards">
       <div class="stateBox">
         <span class="big">No trails loaded</span>
-        Pan and zoom the map to where you want to explore, then tap
-        <strong>“Find trails here.”</strong><br>
-        Nothing loads until you ask.
+        Pan and zoom, then tap <strong>“Find trails here.”</strong>
       </div>
     </div>
   </aside>
@@ -1016,7 +1026,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.1";
+var APP_VERSION = "v6.2";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -1338,12 +1348,26 @@ function escapeHtml(s) {
 
 /* ---------------- Panel states ---------------- */
 
+/* v6.2 preview: keep #panel.trails-empty in step with what the
+   trails list actually holds. The class is on while #cards shows a
+   state box (no trail cards) and no trail detail is open; the CSS
+   then collapses #cards to a slim strip and lets My packs grow.
+   Called at the end of every path that renders into #cards or
+   opens/closes the trail detail. */
+function syncTrailsEmpty() {
+  var panel = document.getElementById("panel");
+  if (!panel) return;
+  var hasCards = !!els.cards.querySelector(".card");
+  var detailOpen = !!(els.trailDetail && !els.trailDetail.hidden);
+  panel.classList.toggle("trails-empty", !hasCards && !detailOpen);
+}
+
 function showIdle() {
   els.summary.textContent = "Nothing loaded yet.";
   els.cards.innerHTML =
     '<div class="stateBox"><span class="big">No trails loaded</span>' +
-    'Pan and zoom the map to where you want to explore, then tap ' +
-    '<strong>“Find trails here.”</strong><br>Nothing loads until you ask.</div>';
+    'Pan and zoom, then tap <strong>“Find trails here.”</strong></div>';
+  syncTrailsEmpty();
 }
 
 function showLoading() {
@@ -1352,6 +1376,7 @@ function showLoading() {
     '<div class="stateBox"><div class="spinner"></div>' +
     '<span class="big">Looking for trails…</span>' +
     'Asking OpenStreetMap about this area. Big areas can take a moment.</div>';
+  syncTrailsEmpty();
 }
 
 function showEmpty() {
@@ -1361,6 +1386,7 @@ function showEmpty() {
     'OpenStreetMap has no tracks mapped in this exact view.<br>' +
     'Try panning somewhere new, or zoom in closer to the backroads, ' +
     'then tap “Find trails here” again.</div>';
+  syncTrailsEmpty();
 }
 
 function showError(message) {
@@ -1371,6 +1397,7 @@ function showError(message) {
     '<br><button class="retryBtn" type="button" id="retryBtn">Try again</button></div>';
   var rb = document.getElementById("retryBtn");
   if (rb) rb.addEventListener("click", function () { findTrails(); });
+  syncTrailsEmpty();
 }
 
 function showTooBig() {
@@ -1379,6 +1406,7 @@ function showTooBig() {
     '<div class="stateBox"><span class="big">That’s a lot of country</span>' +
     'Zoom in a bit so the search stays quick, then tap ' +
     '“Find trails here” again.</div>';
+  syncTrailsEmpty();
 }
 
 /* ---------------- Overpass ---------------- */
@@ -1528,6 +1556,7 @@ function renderCards(features) {
       });
     })(cards[k]);
   }
+  syncTrailsEmpty();
 }
 
 function updateSelectedLayers() {
@@ -2209,6 +2238,7 @@ function showPackEmpty() {
   els.cards.innerHTML =
     '<div class="stateBox"><span class="big">No trails in this pack</span>' +
     'OpenStreetMap had no tracks mapped inside this pack’s area on download day.</div>';
+  syncTrailsEmpty();
 }
 
 function exitPackMode() {
@@ -4650,6 +4680,7 @@ function onTrailSelected(id) {
   state.trailheadLabel = feature.properties.name || "Trailhead";
   els.tdName.textContent = feature.properties.name || "Unnamed track";
   els.trailDetail.hidden = false;
+  syncTrailsEmpty();
   els.trailDetail.classList.remove("ready");
   els.tdHead.textContent = "Finding the end nearest a road…";
   els.dirBtn.removeAttribute("href");
@@ -4732,6 +4763,7 @@ function clearTrailhead() {
   state.trailheadSeq++;
   if (trailheadMarker) trailheadMarker.remove();
   if (els.trailDetail) els.trailDetail.hidden = true;
+  syncTrailsEmpty();
 }
 
 /* ---------------- Send to phone (QR) ---------------- */

@@ -152,6 +152,18 @@
     -webkit-overflow-scrolling:touch;
   }
 
+  /* v6.2 preview: trails list empty — slim strip, My packs gets the room */
+  #panel.trails-empty #cards{
+    flex:0 0 auto;
+    max-height:148px;
+    padding:8px 12px;
+  }
+  #panel.trails-empty .stateBox{ padding:10px 12px; }
+  #panel.trails-empty #packsBox{
+    flex:1 1 auto;
+    max-height:none;
+  }
+
   /* Panel states */
   .stateBox{
     padding:22px 16px;
@@ -825,9 +837,34 @@
     background:transparent;
     border:1px solid var(--line);
   }
+  /* Refresh button: in the banner, immediately left of the version label */
+  #refreshBtn{
+    margin-left:auto;
+    align-self:flex-start;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    min-height:34px;
+    padding:5px 12px;
+    font-family:inherit;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:.3px;
+    color:var(--text);
+    background:rgba(255,255,255,.06);
+    border:1px solid var(--line);
+    border-radius:999px;
+    cursor:pointer;
+    touch-action:manipulation;
+    white-space:nowrap;
+  }
+  #refreshBtn svg{ display:block; flex:0 0 auto; }
+  #refreshBtn:active{ background:rgba(255,255,255,.14); }
+  #refreshBtn:disabled{ opacity:.55; cursor:default; }
+
   /* Version label: top right of the header banner, findable not loud */
   #appVersion{
-    margin-left:auto;
+    margin-left:10px;
     align-self:flex-start;
     padding-top:4px;
     font-size:12.5px;
@@ -852,6 +889,8 @@
     #findBtn{ font-size:18px; min-height:52px; bottom:14px; }
     #startBtn{ font-size:18px; min-height:52px; bottom:14px; left:14px; }
     #followMsg{ bottom:76px; left:14px; }
+    #refreshBtn{ padding:5px 9px; }
+    #refreshLbl{ display:none; }
   }
 </style>
   <link rel="manifest" href="manifest.webmanifest">
@@ -865,6 +904,7 @@
     <h1>TrailWatch</h1>
     <p class="tagline">Know the trail before you're down it.</p>
   </div>
+  <button id="refreshBtn" type="button" aria-label="Refresh the app"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span id="refreshLbl">Refresh</span></button>
   <div id="appVersion"></div>
 </header>
 
@@ -903,7 +943,7 @@
 
   <div id="splitDivider" role="separator" aria-label="Drag to resize the map and the list"><span class="grip"></span></div>
 
-  <aside id="panel">
+  <aside id="panel" class="trails-empty">
     <div id="panelHead">
       <h2>Trails</h2>
       <div id="summary">Nothing loaded yet.</div>
@@ -930,9 +970,7 @@
     <div id="cards">
       <div class="stateBox">
         <span class="big">No trails loaded</span>
-        Pan and zoom the map to where you want to explore, then tap
-        <strong>“Find trails here.”</strong><br>
-        Nothing loads until you ask.
+        Pan and zoom, then tap <strong>“Find trails here.”</strong>
       </div>
     </div>
   </aside>
@@ -988,7 +1026,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6";
+var APP_VERSION = "v6.2";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -1310,12 +1348,26 @@ function escapeHtml(s) {
 
 /* ---------------- Panel states ---------------- */
 
+/* v6.2 preview: keep #panel.trails-empty in step with what the
+   trails list actually holds. The class is on while #cards shows a
+   state box (no trail cards) and no trail detail is open; the CSS
+   then collapses #cards to a slim strip and lets My packs grow.
+   Called at the end of every path that renders into #cards or
+   opens/closes the trail detail. */
+function syncTrailsEmpty() {
+  var panel = document.getElementById("panel");
+  if (!panel) return;
+  var hasCards = !!els.cards.querySelector(".card");
+  var detailOpen = !!(els.trailDetail && !els.trailDetail.hidden);
+  panel.classList.toggle("trails-empty", !hasCards && !detailOpen);
+}
+
 function showIdle() {
   els.summary.textContent = "Nothing loaded yet.";
   els.cards.innerHTML =
     '<div class="stateBox"><span class="big">No trails loaded</span>' +
-    'Pan and zoom the map to where you want to explore, then tap ' +
-    '<strong>“Find trails here.”</strong><br>Nothing loads until you ask.</div>';
+    'Pan and zoom, then tap <strong>“Find trails here.”</strong></div>';
+  syncTrailsEmpty();
 }
 
 function showLoading() {
@@ -1324,6 +1376,7 @@ function showLoading() {
     '<div class="stateBox"><div class="spinner"></div>' +
     '<span class="big">Looking for trails…</span>' +
     'Asking OpenStreetMap about this area. Big areas can take a moment.</div>';
+  syncTrailsEmpty();
 }
 
 function showEmpty() {
@@ -1333,6 +1386,7 @@ function showEmpty() {
     'OpenStreetMap has no tracks mapped in this exact view.<br>' +
     'Try panning somewhere new, or zoom in closer to the backroads, ' +
     'then tap “Find trails here” again.</div>';
+  syncTrailsEmpty();
 }
 
 function showError(message) {
@@ -1343,6 +1397,7 @@ function showError(message) {
     '<br><button class="retryBtn" type="button" id="retryBtn">Try again</button></div>';
   var rb = document.getElementById("retryBtn");
   if (rb) rb.addEventListener("click", function () { findTrails(); });
+  syncTrailsEmpty();
 }
 
 function showTooBig() {
@@ -1351,6 +1406,7 @@ function showTooBig() {
     '<div class="stateBox"><span class="big">That’s a lot of country</span>' +
     'Zoom in a bit so the search stays quick, then tap ' +
     '“Find trails here” again.</div>';
+  syncTrailsEmpty();
 }
 
 /* ---------------- Overpass ---------------- */
@@ -1500,6 +1556,7 @@ function renderCards(features) {
       });
     })(cards[k]);
   }
+  syncTrailsEmpty();
 }
 
 function updateSelectedLayers() {
@@ -2181,6 +2238,7 @@ function showPackEmpty() {
   els.cards.innerHTML =
     '<div class="stateBox"><span class="big">No trails in this pack</span>' +
     'OpenStreetMap had no tracks mapped inside this pack’s area on download day.</div>';
+  syncTrailsEmpty();
 }
 
 function exitPackMode() {
@@ -4622,6 +4680,7 @@ function onTrailSelected(id) {
   state.trailheadLabel = feature.properties.name || "Trailhead";
   els.tdName.textContent = feature.properties.name || "Unnamed track";
   els.trailDetail.hidden = false;
+  syncTrailsEmpty();
   els.trailDetail.classList.remove("ready");
   els.tdHead.textContent = "Finding the end nearest a road…";
   els.dirBtn.removeAttribute("href");
@@ -4704,6 +4763,7 @@ function clearTrailhead() {
   state.trailheadSeq++;
   if (trailheadMarker) trailheadMarker.remove();
   if (els.trailDetail) els.trailDetail.hidden = true;
+  syncTrailsEmpty();
 }
 
 /* ---------------- Send to phone (QR) ---------------- */
@@ -5111,6 +5171,27 @@ initDB().then(function () {
   var versionEl = document.getElementById("appVersion");
   if (versionEl && typeof APP_VERSION !== "undefined") {
     versionEl.textContent = APP_VERSION + " \u00B7 preview";
+  }
+
+  /* ----- Refresh button (header banner, left of the version label) -----
+     Asks the service worker to check for a new version, then reloads
+     the page. Reload only: caches and storage are never cleared, so
+     packs, notes and the saved track are untouched. */
+  var refreshBtn = document.getElementById("refreshBtn");
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", async function () {
+      if (refreshBtn.disabled) return;
+      refreshBtn.disabled = true;
+      var refreshLbl = document.getElementById("refreshLbl");
+      if (refreshLbl) refreshLbl.textContent = "Refreshing\u2026";
+      try {
+        if ("serviceWorker" in navigator) {
+          var reg = await navigator.serviceWorker.getRegistration();
+          if (reg) await reg.update();
+        }
+      } catch (e) { /* a failed update check still ends in the reload */ }
+      location.reload();
+    });
   }
 
   /* ----- Satellite view toggle -----

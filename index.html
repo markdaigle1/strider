@@ -825,9 +825,34 @@
     background:transparent;
     border:1px solid var(--line);
   }
+  /* Refresh button: in the banner, immediately left of the version label */
+  #refreshBtn{
+    margin-left:auto;
+    align-self:flex-start;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    min-height:34px;
+    padding:5px 12px;
+    font-family:inherit;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:.3px;
+    color:var(--text);
+    background:rgba(255,255,255,.06);
+    border:1px solid var(--line);
+    border-radius:999px;
+    cursor:pointer;
+    touch-action:manipulation;
+    white-space:nowrap;
+  }
+  #refreshBtn svg{ display:block; flex:0 0 auto; }
+  #refreshBtn:active{ background:rgba(255,255,255,.14); }
+  #refreshBtn:disabled{ opacity:.55; cursor:default; }
+
   /* Version label: top right of the header banner, findable not loud */
   #appVersion{
-    margin-left:auto;
+    margin-left:10px;
     align-self:flex-start;
     padding-top:4px;
     font-size:12.5px;
@@ -852,6 +877,8 @@
     #findBtn{ font-size:18px; min-height:52px; bottom:14px; }
     #startBtn{ font-size:18px; min-height:52px; bottom:14px; left:14px; }
     #followMsg{ bottom:76px; left:14px; }
+    #refreshBtn{ padding:5px 9px; }
+    #refreshLbl{ display:none; }
   }
 </style>
   <link rel="manifest" href="manifest.webmanifest">
@@ -865,6 +892,7 @@
     <h1>TrailWatch</h1>
     <p class="tagline">Know the trail before you're down it.</p>
   </div>
+  <button id="refreshBtn" type="button" aria-label="Refresh the app"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span id="refreshLbl">Refresh</span></button>
   <div id="appVersion"></div>
 </header>
 
@@ -988,7 +1016,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6";
+var APP_VERSION = "v6.1";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -5111,6 +5139,27 @@ initDB().then(function () {
   var versionEl = document.getElementById("appVersion");
   if (versionEl && typeof APP_VERSION !== "undefined") {
     versionEl.textContent = APP_VERSION;
+  }
+
+  /* ----- Refresh button (header banner, left of the version label) -----
+     Asks the service worker to check for a new version, then reloads
+     the page. Reload only: caches and storage are never cleared, so
+     packs, notes and the saved track are untouched. */
+  var refreshBtn = document.getElementById("refreshBtn");
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", async function () {
+      if (refreshBtn.disabled) return;
+      refreshBtn.disabled = true;
+      var refreshLbl = document.getElementById("refreshLbl");
+      if (refreshLbl) refreshLbl.textContent = "Refreshing\u2026";
+      try {
+        if ("serviceWorker" in navigator) {
+          var reg = await navigator.serviceWorker.getRegistration();
+          if (reg) await reg.update();
+        }
+      } catch (e) { /* a failed update check still ends in the reload */ }
+      location.reload();
+    });
   }
 
   /* ----- Satellite view toggle -----

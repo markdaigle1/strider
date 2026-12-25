@@ -615,11 +615,31 @@
   main.map-full #panel,
   main.map-full #splitDivider{ display:none; }
   main.map-full #mapWrap{ flex:1 1 auto !important; }
-  /* Full-screen toggle, floating on the map, top-left */
-  #fsBtn{
+  /* Round 3: the map's top block — the three buttons in a row across
+     the top, conditions bar directly underneath, one compact block */
+  #mapTopBlock{
     position:absolute;
     top:12px; left:12px;
     z-index:5;
+    max-width:calc(100% - 76px);
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    pointer-events:none;
+    transition:top .18s ease;
+  }
+  /* While the offline-pack banner is showing, the block drops below it */
+  #mapWrap.pack-open #mapTopBlock{ top:104px; }
+  #mapBtnRow{
+    display:flex;
+    flex-direction:row;
+    flex-wrap:wrap;
+    gap:8px;
+    pointer-events:none;
+  }
+  #mapBtnRow > button{ pointer-events:auto; }
+  /* Full-screen toggle, first in the top row */
+  #fsBtn{
     width:46px; height:46px;
     padding:0;
     display:flex; align-items:center; justify-content:center;
@@ -634,11 +654,8 @@
   #fsBtn:active{ background:var(--slate-3); }
   #fsBtn svg{ width:24px; height:24px; display:block; }
 
-  /* Satellite toggle, grouped under the full-screen button, top-left */
+  /* Satellite toggle, in the top row next to the full-screen button */
   #satBtn{
-    position:absolute;
-    top:66px; left:12px;
-    z-index:5;
     height:46px;
     padding:0 14px;
     display:flex; align-items:center; justify-content:center;
@@ -656,11 +673,8 @@
   #satBtn:active{ background:var(--slate-3); }
 
   /* ---------- v6 preview round 2 ---------- */
-  /* Note button, grouped under the satellite button, top-left */
+  /* Note button, in the top row next to the satellite button */
   #noteBtn{
-    position:absolute;
-    top:120px; left:12px;
-    z-index:5;
     height:46px;
     padding:0 14px;
     display:flex; align-items:center; justify-content:center;
@@ -702,11 +716,9 @@
     background:#fff;
     border-radius:50%;
   }
-  /* Conditions bar: daylight + weather, under the map button stack */
+  /* Conditions bar: daylight + weather, under the button row */
   #condBar{
-    position:absolute;
-    top:178px; left:12px;
-    z-index:5;
+    align-self:flex-start;
     max-width:min(78vw,340px);
     background:rgba(27,35,42,.88);
     border:1px solid var(--line);
@@ -861,12 +873,20 @@
 <main>
   <div id="mapWrap">
     <div id="map"></div>
-    <button id="fsBtn" type="button" aria-label="Full-screen map" title="Full-screen map">
-      <svg id="fsIconExpand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-      <svg id="fsIconExit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5"/></svg>
-    </button>
-    <button id="satBtn" type="button" aria-label="Satellite view" aria-pressed="false" title="Satellite view"><span id="satBtnLabel">Satellite</span></button>
-    <button id="noteBtn" type="button" aria-label="Add a note pin" aria-pressed="false" title="Add a note pin">Note</button>
+    <div id="mapTopBlock">
+      <div id="mapBtnRow">
+        <button id="fsBtn" type="button" aria-label="Full-screen map" title="Full-screen map">
+          <svg id="fsIconExpand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          <svg id="fsIconExit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5"/></svg>
+        </button>
+        <button id="satBtn" type="button" aria-label="Satellite view" aria-pressed="false" title="Satellite view"><span id="satBtnLabel">Satellite</span></button>
+        <button id="noteBtn" type="button" aria-label="Add a note pin" aria-pressed="false" title="Add a note pin">Note</button>
+      </div>
+      <div id="condBar" hidden>
+        <div id="dayChip"></div>
+        <div id="wxChip"></div>
+      </div>
+    </div>
     <button id="findBtn" type="button">Find trails here</button>
     <button id="startBtn" type="button">Start</button>
     <div id="followMsg" hidden></div>
@@ -874,10 +894,6 @@
       <span id="backArrow" aria-hidden="true">&#8593;</span>
       <div id="backText"><strong>Back to start</strong><span id="backDetail"></span><div id="trackStats"></div></div>
       <button id="clearTrackBtn" type="button">Clear track</button>
-    </div>
-    <div id="condBar" hidden>
-      <div id="dayChip"></div>
-      <div id="wxChip"></div>
     </div>
     <div id="packBanner" hidden>
       <div class="packBannerText">Offline pack: <strong id="packBannerName"></strong>
@@ -4978,6 +4994,19 @@ initDB().then(function () {
   var divider = document.getElementById("splitDivider");
   var fsBtn = document.getElementById("fsBtn");
   if (!mainEl || !mapWrap || !panel || !divider || !fsBtn) return;
+
+  /* Round 3: while the offline-pack banner is visible, #mapWrap carries
+     .pack-open so the map's top block drops below the banner (CSS rule).
+     The banner's hidden attribute is the only state watched; nothing
+     about pack behaviour changes. */
+  var packBannerEl = document.getElementById("packBanner");
+  function syncPackOpen() {
+    mapWrap.classList.toggle("pack-open", !!(packBannerEl && !packBannerEl.hidden));
+  }
+  if (packBannerEl && window.MutationObserver) {
+    new MutationObserver(syncPackOpen).observe(packBannerEl, { attributes: true, attributeFilter: ["hidden"] });
+    syncPackOpen();
+  }
 
   var mq = window.matchMedia("(max-width: 820px)");
   function isPortrait() { return mq.matches; }

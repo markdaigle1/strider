@@ -426,8 +426,8 @@
   #followMsg{
     position:absolute;
     left:18px;
-    bottom:92px;
-    z-index:5;
+    bottom:170px;
+    z-index:6;
     max-width:330px;
     background:rgba(20,26,31,.95);
     border:1.5px solid var(--gold);
@@ -439,6 +439,31 @@
     box-shadow:0 6px 20px rgba(0,0,0,.5);
   }
   #followMsg[hidden]{ display:none; }
+  /* ---------- v4: lifeline (saved track + back to start) ---------- */
+  #backChip{
+    position:absolute; left:18px; bottom:92px; z-index:5;
+    display:flex; align-items:center; gap:10px;
+    max-width:min(92vw,430px); padding:10px 12px;
+    background:rgba(15,36,23,.96); color:var(--text);
+    border:1.5px solid var(--gold); border-radius:14px;
+    box-shadow:0 6px 20px rgba(0,0,0,.5); font-size:15px; line-height:1.3;
+  }
+  #backChip[hidden]{ display:none; }
+  #backArrow{ font-size:26px; line-height:1; color:var(--gold-bright); display:inline-block; transition:transform .4s; }
+  #backText{ flex:1; }
+  #backText strong{ display:block; font-size:16px; }
+  #backText span{ opacity:.85; font-size:13px; }
+  #clearTrackBtn{
+    min-height:40px; padding:8px 10px; border-radius:10px; cursor:pointer;
+    color:var(--text); background:transparent; border:1px solid var(--line); font-size:13px;
+  }
+  .startDot{
+    width:22px; height:22px; border-radius:50%;
+    background:var(--gold-bright); border:3px solid #10151a;
+    color:#10151a; font-weight:800; font-size:12px;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.55);
+  }
 
   /* Trailhead pin + "you are here" dot (MapLibre marker elements) */
   .trailheadPin{
@@ -593,6 +618,11 @@
     <button id="findBtn" type="button">Find trails here</button>
     <button id="startBtn" type="button">Start</button>
     <div id="followMsg" hidden></div>
+    <div id="backChip" hidden>
+      <span id="backArrow" aria-hidden="true">&#8593;</span>
+      <div id="backText"><strong>Back to start</strong><span id="backDetail"></span></div>
+      <button id="clearTrackBtn" type="button">Clear track</button>
+    </div>
     <div id="packBanner" hidden>
       <div class="packBannerText">Offline pack: <strong id="packBannerName"></strong>
         <div class="packBannerSub">Packs are a snapshot from download day — the ground may have changed since.</div>
@@ -649,7 +679,7 @@
 "use strict";
 
 /* ================================================================
-   Strider v3 — off-road trails for Aragorn (2021 Ford Ranger XLT)
+   Strider v4 lifeline preview — off-road trails for Aragorn (2021 Ford Ranger XLT)
    Map: MapLibre GL + OpenFreeMap Liberty tiles.
    Data: OpenStreetMap via the Overpass API, loaded ONLY when the
    user taps "Find trails here" — nothing loads until asked.
@@ -702,6 +732,10 @@ var els = {
   exitPackBtn: document.getElementById("exitPackBtn"),
   startBtn: document.getElementById("startBtn"),
   followMsg: document.getElementById("followMsg"),
+  backChip: document.getElementById("backChip"),
+  backArrow: document.getElementById("backArrow"),
+  backDetail: document.getElementById("backDetail"),
+  clearTrackBtn: document.getElementById("clearTrackBtn"),
   trailDetail: document.getElementById("trailDetail"),
   tdName: document.getElementById("tdName"),
   tdHead: document.getElementById("tdHead"),
@@ -913,6 +947,7 @@ map.on("load", function () {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] }
   });
+  restoreLifeline(); /* v4: redraw any saved track */
   map.addLayer({
     id: "crumbs-line",
     type: "line",
@@ -4332,8 +4367,82 @@ function closeQrModal() { els.qrModal.hidden = true; }
 var follow = {
   watchId: null,
   crumbs: [],    /* [lng, lat] points since Start */
-  zoomed: false  /* the first fix has done the zoom-to-16 */
+  zoomed: false, /* the first fix has done the zoom-to-16 */
+  startedAt: null,
+  current: null  /* latest fix, even between crumbs */
 };
+var LIFELINE_KEY = "strider.lifeline.v1";
+var startMarker = null;
+
+function saveLifeline() {
+  try {
+    if (!follow.crumbs.length) { localStorage.removeItem(LIFELINE_KEY); return; }
+    localStorage.setItem(LIFELINE_KEY, JSON.stringify({
+      v: 1, startedAt: follow.startedAt, updatedAt: Date.now(),
+      crumbs: follow.crumbs
+    }));
+  } catch (e) { /* storage full/blocked: line still draws this session */ }
+}
+function restoreLifeline() {
+  try {
+    var raw = localStorage.getItem(LIFELINE_KEY);
+    if (!raw) return;
+    var d = JSON.parse(raw);
+    if (!d || !Array.isArray(d.crumbs)) return;
+    follow.crumbs = d.crumbs.filter(function (p) {
+      return Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]);
+    });
+    follow.startedAt = d.startedAt || null;
+    follow.current = follow.crumbs[follow.crumbs.length - 1] || null;
+    setCrumbData(); showStartMarker(); updateBackChip(false);
+    if (follow.crumbs.length) {
+      showFollowMsg("Saved track restored — " + follow.crumbs.length +
+        " points. Tap Start to keep following it, or Clear track to start fresh.");
+    }
+  } catch (e) {}
+}
+function clearLifeline() {
+  if (follow.watchId !== null) stopFollow();
+  follow.crumbs = []; follow.current = null; follow.startedAt = null;
+  saveLifeline(); setCrumbData(); showStartMarker(); updateBackChip(false);
+  showFollowMsg("Track cleared. Tap Start when you head out and a new one begins.");
+}
+function bearingDeg(from, to) {
+  var la1 = from[1]*Math.PI/180, la2 = to[1]*Math.PI/180;
+  var dl = (to[0]-from[0])*Math.PI/180;
+  var y = Math.sin(dl)*Math.cos(la2);
+  var x = Math.cos(la1)*Math.sin(la2) - Math.sin(la1)*Math.cos(la2)*Math.cos(dl);
+  return (Math.atan2(y,x)*180/Math.PI + 360) % 360;
+}
+function compass(deg) {
+  return ["N","NE","E","SE","S","SW","W","NW"][Math.round(deg/45)%8];
+}
+function fmtDist(km) {
+  return km < 1 ? Math.round(km*1000) + " m" : km.toFixed(km < 10 ? 2 : 1) + " km";
+}
+function updateBackChip(live) {
+  if (!follow.crumbs.length || !follow.current) { els.backChip.hidden = true; return; }
+  var start = follow.crumbs[0];
+  var km = haversineKm(follow.current, start);
+  var brg = bearingDeg(follow.current, start);
+  var mapB = (typeof map !== "undefined" && map.getBearing) ? map.getBearing() : 0;
+  els.backArrow.style.transform = "rotate(" + (brg - mapB) + "deg)";
+  els.backDetail.textContent = fmtDist(km) + " " + compass(brg) +
+    " as the crow flies" + (live ? "" : " from last saved point — tap Start to resume");
+  els.backChip.hidden = false;
+}
+function showStartMarker() {
+  if (!follow.crumbs.length) {
+    if (startMarker) { startMarker.remove(); startMarker = null; }
+    return;
+  }
+  if (!startMarker) {
+    var el = document.createElement("div");
+    el.className = "startDot"; el.textContent = "S"; el.title = "Track start";
+    startMarker = new maplibregl.Marker({ element: el });
+  }
+  startMarker.setLngLat(follow.crumbs[0]).addTo(map);
+}
 
 function setCrumbData() {
   var src = map.getSource("crumbs");
@@ -4357,13 +4466,14 @@ function toggleFollow() {
 function startFollow() {
   hideFollowMsg();
   if (!("geolocation" in navigator)) {
-    showFollowMsg("This device can’t share its location, so follow-me can’t start.");
+    showFollowMsg("This device can\u2019t share its location, so follow-me can\u2019t start.");
     return;
   }
-  /* A fresh Start means a fresh breadcrumb. */
-  follow.crumbs = [];
+  /* v4: Start RESUMES a saved track instead of erasing it.
+     Only Clear track starts fresh — closing Strider loses nothing. */
+  if (!follow.crumbs.length) follow.startedAt = Date.now();
   follow.zoomed = false;
-  setCrumbData();
+  setCrumbData(); showStartMarker();
   els.startBtn.textContent = "Stop";
   els.startBtn.classList.add("following");
   try {
@@ -4375,7 +4485,7 @@ function startFollow() {
     follow.watchId = null;
     els.startBtn.textContent = "Start";
     els.startBtn.classList.remove("following");
-    showFollowMsg("Location wouldn’t start — give it a moment and tap Start again.");
+    showFollowMsg("Location wouldn\u2019t start — give it a moment and tap Start again.");
   }
 }
 
@@ -4386,18 +4496,22 @@ function stopFollow() {
   }
   els.startBtn.textContent = "Start";
   els.startBtn.classList.remove("following");
-  /* The breadcrumb stays on the map — it's the way back. */
+  saveLifeline(); updateBackChip(false);
+  /* The breadcrumb stays on the map and in storage — it's the way back. */
 }
 
 function onFollowFix(pos) {
   if (!pos || !pos.coords) return;
   var pt = [pos.coords.longitude, pos.coords.latitude];
+  follow.current = pt;
   showMeMarker(pt);
   var last = follow.crumbs[follow.crumbs.length - 1];
   if (!last || haversineKm(last, pt) * 1000 >= 10) {
     follow.crumbs.push(pt);
-    setCrumbData();
+    if (follow.crumbs.length === 1) showStartMarker();
+    setCrumbData(); saveLifeline();
   }
+  updateBackChip(true);
   if (!follow.zoomed) {
     follow.zoomed = true;
     map.easeTo({ center: pt, zoom: 16, duration: 800 });
@@ -4442,6 +4556,25 @@ els.findBtn.addEventListener("click", findTrails);
 els.downloadPackBtn.addEventListener("click", downloadPack);
 els.exitPackBtn.addEventListener("click", exitPackMode);
 els.startBtn.addEventListener("click", toggleFollow);
+els.clearTrackBtn.addEventListener("click", function () {
+  if (window.confirm("Clear the saved track? The blue line and Back to start will be gone.")) clearLifeline();
+});
+els.backChip.addEventListener("click", function (e) {
+  if (e.target === els.clearTrackBtn || !follow.crumbs.length) return;
+  var pts = follow.current ? [follow.crumbs[0], follow.current] : [follow.crumbs[0]];
+  if (pts.length === 2) {
+    map.fitBounds([pts[0], pts[1]], { padding: 70, duration: 700 });
+  } else {
+    map.easeTo({ center: pts[0], zoom: 15, duration: 700 });
+  }
+});
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "hidden") saveLifeline();
+});
+window.addEventListener("beforeunload", saveLifeline);
+if (typeof map !== "undefined" && map.on) map.on("rotate", function () {
+  updateBackChip(follow.watchId !== null);
+});
 els.sendBtn.addEventListener("click", openQrModal);
 els.qrCloseBtn.addEventListener("click", closeQrModal);
 els.qrModal.addEventListener("click", function (e) {

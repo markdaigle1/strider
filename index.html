@@ -252,14 +252,18 @@
   /* ---------- Offline packs (v2) ---------- */
   #packBanner{
     position:absolute;
-    top:12px;
+    bottom:12px;
     left:50%;
     transform:translateX(-50%);
     z-index:4;
     display:flex;
     align-items:center;
     gap:14px;
-    max-width:94%;
+    /* Round 4: the banner rides at the bottom of the map. The side
+       clearance (170px each side) keeps it clear of the Start button
+       and scale control (bottom-left) and the attribution (bottom-right)
+       in both orientations. */
+    max-width:calc(100% - 340px);
     background:rgba(20,26,31,.93);
     border:1.5px solid var(--gold);
     border-radius:12px;
@@ -584,6 +588,255 @@
     text-align:center;
   }
 
+
+  /* ---------- v6 preview: draggable split + full-screen map ---------- */
+  #splitDivider{
+    flex:0 0 16px;
+    background:var(--slate-3);
+    cursor:ew-resize;
+    touch-action:none;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:4;
+    -webkit-user-select:none;
+    user-select:none;
+  }
+  #splitDivider .grip{
+    width:6px; height:44px;
+    border-radius:999px;
+    background:var(--gold);
+    opacity:.85;
+    box-shadow:0 0 0 1px rgba(0,0,0,.35);
+    pointer-events:none;
+  }
+  #splitDivider:active .grip{ background:var(--gold-bright); opacity:1; }
+  @media (max-width:820px){
+    #splitDivider{ cursor:ns-resize; }
+    #splitDivider .grip{ width:44px; height:6px; }
+  }
+  /* Full-screen map mode (layout only): panel + divider hidden, map fills main */
+  main.map-full #panel,
+  main.map-full #splitDivider{ display:none; }
+  main.map-full #mapWrap{ flex:1 1 auto !important; }
+  /* Round 4: the map's top block — one row across the top holding the
+     three buttons and the conditions chip, all at one uniform height.
+     The block never moves: the pack banner lives at the bottom now. */
+  #mapTopBlock{
+    position:absolute;
+    top:12px; left:12px;
+    z-index:5;
+    max-width:calc(100% - 76px);
+    pointer-events:none;
+  }
+  #mapBtnRow{
+    display:flex;
+    flex-direction:row;
+    flex-wrap:wrap;
+    align-items:stretch;
+    gap:8px;
+    pointer-events:none;
+  }
+  #mapBtnRow > button{ pointer-events:auto; min-height:46px; }
+  /* Full-screen toggle, first in the top row */
+  #fsBtn{
+    width:46px;
+    padding:0;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(27,35,42,.88);
+    color:var(--gold);
+    border:1px solid var(--line);
+    border-radius:10px;
+    cursor:pointer;
+    touch-action:manipulation;
+    box-shadow:0 2px 8px rgba(0,0,0,.45);
+  }
+  #fsBtn:active{ background:var(--slate-3); }
+  #fsBtn svg{ width:24px; height:24px; display:block; }
+
+  /* Satellite toggle, in the top row next to the full-screen button */
+  #satBtn{
+    padding:0 14px;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(27,35,42,.88);
+    color:var(--text);
+    border:1px solid var(--line);
+    border-radius:10px;
+    font-size:14.5px;
+    font-weight:600;
+    letter-spacing:.3px;
+    cursor:pointer;
+    touch-action:manipulation;
+    box-shadow:0 2px 8px rgba(0,0,0,.45);
+  }
+  #satBtn:active{ background:var(--slate-3); }
+
+  /* ---------- v6 preview round 2 ---------- */
+  /* Note button, in the top row next to the satellite button */
+  #noteBtn{
+    padding:0 14px;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(27,35,42,.88);
+    color:var(--text);
+    border:1px solid var(--line);
+    border-radius:10px;
+    font-size:14.5px;
+    font-weight:600;
+    letter-spacing:.3px;
+    cursor:pointer;
+    touch-action:manipulation;
+    box-shadow:0 2px 8px rgba(0,0,0,.45);
+  }
+  #noteBtn:active{ background:var(--slate-3); }
+  #noteBtn.armed{
+    background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+    color:#1c1503;
+    border-color:var(--gold);
+  }
+  /* Note pin: smaller, brighter amber than the trailhead teardrop,
+     with a white centre dot (the trailhead's is dark) */
+  .notePin{
+    position:relative;
+    width:22px; height:22px;
+    background:linear-gradient(180deg,#ffc46b,#e8930c);
+    border:2px solid #10151a;
+    border-radius:50% 50% 50% 0;
+    transform:rotate(-45deg);
+    box-shadow:0 3px 8px rgba(0,0,0,.55);
+    cursor:pointer;
+  }
+  .notePin::after{
+    content:"";
+    position:absolute;
+    left:50%; top:50%;
+    width:8px; height:8px;
+    margin:-4px 0 0 -4px;
+    background:#fff;
+    border-radius:50%;
+  }
+  /* Conditions chip: daylight + weather, in the top row right of the
+     Note button. Its two lines set the row's uniform height. */
+  #condBar{
+    max-width:min(78vw,340px);
+    background:rgba(27,35,42,.88);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:8px 12px;
+    color:var(--text);
+    box-shadow:0 2px 8px rgba(0,0,0,.45);
+    pointer-events:none;
+  }
+  #condBar[hidden]{ display:none; }
+  #dayChip{ font-size:14.5px; font-weight:700; line-height:1.3; }
+  #dayChip:empty{ display:none; }
+  #wxChip{ font-size:13.5px; color:var(--text-dim); line-height:1.35; margin-top:2px; }
+  #wxChip:empty{ display:none; margin-top:0; }
+  /* Along-track readout, inside the Back to start chip */
+  #trackStats{ font-size:13px; opacity:.92; margin-top:3px; line-height:1.4; }
+  #trackStats:empty{ display:none; }
+  /* Pack Update button */
+  .packUpdateBtn{
+    color:var(--text);
+    background:transparent;
+    border:1px solid var(--line);
+  }
+  /* Elevation profile on the trail card */
+  #elevBox{ margin-top:12px; }
+  #elevBox[hidden]{ display:none; }
+  .elevTitle{
+    font-size:13px; font-weight:700; letter-spacing:.6px;
+    text-transform:uppercase; color:var(--text-dim); margin-bottom:6px;
+  }
+  .elevSvg{
+    width:100%; height:84px; display:block;
+    background:rgba(0,0,0,.25);
+    border:1px solid var(--line); border-radius:8px;
+  }
+  .elevStats{ font-size:14px; color:var(--text); margin-top:6px; line-height:1.4; }
+  /* Note editor / viewer modal (mirrors the QR modal) */
+  #noteModal{
+    position:fixed;
+    inset:0;
+    z-index:50;
+    background:rgba(8,11,14,.78);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:18px;
+  }
+  #noteModal[hidden]{ display:none; }
+  .noteBox{
+    background:var(--slate-2);
+    border:1.5px solid var(--gold);
+    border-radius:16px;
+    padding:22px;
+    max-width:400px;
+    width:100%;
+    box-shadow:0 14px 44px rgba(0,0,0,.6);
+  }
+  .noteTitle{ font-size:21px; font-weight:700; margin-bottom:12px; }
+  #noteViewText{
+    font-size:16.5px; line-height:1.45; color:var(--text);
+    white-space:pre-wrap; overflow-wrap:break-word;
+  }
+  #noteText{
+    width:100%;
+    box-sizing:border-box;
+    min-height:84px;
+    padding:10px 12px;
+    font-size:16.5px;
+    font-family:inherit;
+    line-height:1.4;
+    color:var(--text);
+    background:var(--slate);
+    border:1.5px solid var(--green-bright);
+    border-radius:10px;
+    resize:vertical;
+  }
+  .noteBtns{ display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+  .noteBtns button{
+    flex:1 1 100px;
+    min-height:48px;
+    padding:10px 14px;
+    font-size:16px;
+    font-weight:700;
+    font-family:inherit;
+    border-radius:999px;
+    cursor:pointer;
+    touch-action:manipulation;
+  }
+  #noteSaveBtn{
+    color:#1c1503;
+    background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+    border:none;
+  }
+  #noteEditBtn{
+    color:var(--text);
+    background:var(--slate-3);
+    border:1.5px solid var(--green-bright);
+  }
+  #noteDelBtn{
+    color:#f0a58c;
+    background:transparent;
+    border:1px solid var(--line);
+  }
+  #noteCancelBtn, #noteCloseBtn{
+    color:var(--text);
+    background:transparent;
+    border:1px solid var(--line);
+  }
+  /* Version label: top right of the header banner, findable not loud */
+  #appVersion{
+    margin-left:auto;
+    align-self:flex-start;
+    padding-top:4px;
+    font-size:12.5px;
+    letter-spacing:.4px;
+    color:var(--text-dim);
+    opacity:.75;
+    white-space:nowrap;
+  }
+
   /* ---------- Narrow screens: panel becomes a bottom sheet ---------- */
   @media (max-width:820px){
     main{ flex-direction:column; }
@@ -612,17 +865,32 @@
     <h1>TrailWatch</h1>
     <p class="tagline">Know the trail before you're down it.</p>
   </div>
+  <div id="appVersion"></div>
 </header>
 
 <main>
   <div id="mapWrap">
     <div id="map"></div>
+    <div id="mapTopBlock">
+      <div id="mapBtnRow">
+        <button id="fsBtn" type="button" aria-label="Full-screen map" title="Full-screen map">
+          <svg id="fsIconExpand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          <svg id="fsIconExit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M5 5l5 5M19 5l-5 5M5 19l5-5M19 19l-5-5"/></svg>
+        </button>
+        <button id="satBtn" type="button" aria-label="Satellite view" aria-pressed="false" title="Satellite view"><span id="satBtnLabel">Satellite</span></button>
+        <button id="noteBtn" type="button" aria-label="Add a note pin" aria-pressed="false" title="Add a note pin">Note</button>
+        <div id="condBar" hidden>
+          <div id="dayChip"></div>
+          <div id="wxChip"></div>
+        </div>
+      </div>
+    </div>
     <button id="findBtn" type="button">Find trails here</button>
     <button id="startBtn" type="button">Start</button>
     <div id="followMsg" hidden></div>
     <div id="backChip" hidden>
       <span id="backArrow" aria-hidden="true">&#8593;</span>
-      <div id="backText"><strong>Back to start</strong><span id="backDetail"></span></div>
+      <div id="backText"><strong>Back to start</strong><span id="backDetail"></span><div id="trackStats"></div></div>
       <button id="clearTrackBtn" type="button">Clear track</button>
     </div>
     <div id="packBanner" hidden>
@@ -632,6 +900,8 @@
       <button id="exitPackBtn" type="button">Exit pack</button>
     </div>
   </div>
+
+  <div id="splitDivider" role="separator" aria-label="Drag to resize the map and the list"><span class="grip"></span></div>
 
   <aside id="panel">
     <div id="panelHead">
@@ -651,6 +921,10 @@
       <div class="tdBtns">
         <a id="dirBtn" class="trailBtn" target="_blank" rel="noopener">Directions to the start</a>
         <button id="sendBtn" class="trailBtn" type="button">Send to my phone</button>
+      </div>
+      <div id="elevBox" hidden>
+        <div class="elevTitle">Elevation</div>
+        <div id="elevBody"></div>
       </div>
     </div>
     <div id="cards">
@@ -676,6 +950,21 @@
   </div>
 </div>
 
+<div id="noteModal" hidden>
+  <div class="noteBox">
+    <div class="noteTitle">Trail note</div>
+    <div id="noteViewText"></div>
+    <textarea id="noteText" rows="3" maxlength="300" placeholder="Gate here, washout, good turnaround spot..."></textarea>
+    <div class="noteBtns">
+      <button id="noteEditBtn" type="button">Edit</button>
+      <button id="noteDelBtn" type="button">Delete</button>
+      <button id="noteSaveBtn" type="button">Save note</button>
+      <button id="noteCancelBtn" type="button">Cancel</button>
+      <button id="noteCloseBtn" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 "use strict";
@@ -696,6 +985,10 @@
 
 var OVERPASS_URL = "https://overpass-api.de/api/interpreter";
 var SURREY = [-122.85, 49.19]; /* lng, lat */
+
+/* App version: shown at the top right of the header banner.
+   Bump this one constant when a new build ships. */
+var APP_VERSION = "v6";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -1602,6 +1895,96 @@ function downloadPack() {
     });
 }
 
+/* ---------------- Update a pack (v6 preview round 2) ----------------
+   Re-fetch the pack's own area through the SAME Overpass calls and
+   converters a fresh download uses, then replace the stored record
+   in place -- same id, same name, fresh date and counts. The record
+   is only written after BOTH fetches succeed, so a failed update
+   (no signal, busy server) leaves the saved pack untouched. */
+
+function updatePack(id) {
+  if (state.packing) return;
+  var pack = findPack(id);
+  if (!pack) return;
+  if (!storageOK) { setPackStatus(STORAGE_MSG); return; }
+
+  var bbox = (pack.bbox && pack.bbox.length === 4) ? pack.bbox.slice() : null;
+  if (!bbox) {
+    /* A record without a stored area: derive the bounds from the
+       coordinates of the features it carries, so packs saved by
+       older builds can still be updated in place. */
+    var w = Infinity, s = Infinity, e2 = -Infinity, n2 = -Infinity;
+    var scanCoords = function (coords) {
+      for (var i = 0; i < coords.length; i++) {
+        var c = coords[i];
+        if (Array.isArray(c) && typeof c[0] === "number" && typeof c[1] === "number") {
+          if (c[0] < w) w = c[0];
+          if (c[0] > e2) e2 = c[0];
+          if (c[1] < s) s = c[1];
+          if (c[1] > n2) n2 = c[1];
+        } else if (Array.isArray(c)) { scanCoords(c); }
+      }
+    };
+    var allFeats = (pack.trailFeatures || []).concat(pack.baseFeatures || []);
+    for (var fi = 0; fi < allFeats.length; fi++) {
+      if (allFeats[fi].geometry && allFeats[fi].geometry.coordinates) {
+        scanCoords(allFeats[fi].geometry.coordinates);
+      }
+    }
+    if (isFinite(w) && isFinite(s)) bbox = [w, s, e2, n2];
+  }
+  if (!bbox) {
+    setPackStatus("That pack doesn\u2019t carry its area, so it can\u2019t be updated in place. " +
+      "Delete it and download the area fresh.");
+    return;
+  }
+
+  var bounds = new maplibregl.LngLatBounds([bbox[0], bbox[1]], [bbox[2], bbox[3]]);
+  state.packing = true;
+  setPackStatus("Updating " + pack.name + " \u2014 step 1 of 3, fetching trails\u2026");
+
+  var trailFeatures = null;
+  overpassFetch(buildOverpassQuery(bounds), 80000)
+    .then(function (json) {
+      trailFeatures = convertTrailElements(json);
+      setPackStatus("Updating " + pack.name + " \u2014 step 2 of 3, fetching roads, water and places\u2026");
+      return overpassFetch(buildBaseQuery(bounds), 110000);
+    })
+    .then(function (baseJson) {
+      var baseFeatures = convertBaseElements(baseJson);
+      var updated = {};
+      for (var key in pack) { updated[key] = pack[key]; }
+      updated.trailFeatures = trailFeatures;
+      updated.baseFeatures = baseFeatures;
+      updated.bbox = bbox;
+      updated.created = new Date().toISOString();
+      setPackStatus("Updating " + pack.name + " \u2014 step 3 of 3, saving\u2026");
+      return dbPutPack(updated).then(function () { return updated; });
+    })
+    .then(function (updated) {
+      state.packing = false;
+      setPackStatus("Pack updated \u2014 " + updated.trailFeatures.length +
+        (updated.trailFeatures.length === 1 ? " trail" : " trails") + ", " +
+        updated.baseFeatures.length + " map features, fresh from today, " +
+        "saved under the same name.");
+      if (state.mode === "pack" && state.activePackId === updated.id) {
+        enterPackMode(updated);  /* redraw with the fresh snapshot */
+      } else {
+        refreshPacksList();
+      }
+    })
+    .catch(function (err) {
+      state.packing = false;
+      if (err && err.name === "AbortError") {
+        setPackStatus("The map server took too long to answer \u2014 your saved pack is unchanged. " +
+          "Give it a few seconds and tap Update again.");
+      } else {
+        setPackStatus("That update didn\u2019t finish \u2014 the connection dropped, or the map server " +
+          "is busy. Your saved pack is unchanged.");
+      }
+    });
+}
+
 /* ---------------- My packs list ---------------- */
 
 function fmtDate(iso) {
@@ -1647,6 +2030,7 @@ function refreshPacksList() {
             '<div class="packBtns">' +
               (active ? "" : '<button class="packUseBtn" type="button" data-act="use" data-id="' + p.id + '">Use</button>') +
               '<button class="packRenameBtn" type="button" data-act="rename" data-id="' + p.id + '">Rename</button>' +
+              '<button class="packUpdateBtn" type="button" data-act="update" data-id="' + p.id + '">Update</button>' +
               '<button class="packDelBtn" type="button" data-act="del" data-id="' + p.id + '">Delete</button>' +
             "</div>" +
             '<div class="pmeta">' + fmtDate(p.created) + " · " + n + (n === 1 ? " trail" : " trails") + "</div>" +
@@ -1665,6 +2049,7 @@ function refreshPacksList() {
           else if (act === "rename") { startRenamePack(id); }
           else if (act === "save") { saveRenamePack(id); }
           else if (act === "cancel") { cancelRenamePack(); }
+          else if (act === "update") { updatePack(id); }
           else { deletePack(id); }
         });
       })(btns[k]);
@@ -4592,6 +4977,729 @@ initDB().then(function () {
   storageOK = false;
   refreshPacksList();
 });
+</script>
+
+<script>
+/* v6 preview: draggable map/panel split + full-screen map mode.
+   New storage only: localStorage keys "trailwatch.splitPct.portrait"
+   and "trailwatch.splitPct.landscape". No existing storage key,
+   IndexedDB database or object store is read, renamed or altered. */
+(function () {
+  var mainEl = document.querySelector("main");
+  var mapWrap = document.getElementById("mapWrap");
+  var mapEl = document.getElementById("map");
+  var panel = document.getElementById("panel");
+  var divider = document.getElementById("splitDivider");
+  var fsBtn = document.getElementById("fsBtn");
+  if (!mainEl || !mapWrap || !panel || !divider || !fsBtn) return;
+
+  var mq = window.matchMedia("(max-width: 820px)");
+  function isPortrait() { return mq.matches; }
+  function splitKey() {
+    return "trailwatch.splitPct." + (isPortrait() ? "portrait" : "landscape");
+  }
+  function clampPct(p) {
+    if (p < 15) return 15;
+    if (p > 85) return 85;
+    return p;
+  }
+  function resizeMap() {
+    try {
+      if (typeof map !== "undefined" && map && map.resize) map.resize();
+    } catch (e) { /* map not ready yet */ }
+  }
+  function resizeMapSoon() {
+    if (window.requestAnimationFrame) window.requestAnimationFrame(resizeMap);
+    else resizeMap();
+  }
+
+  var splitPct = null;
+  function applySplit(pct) {
+    splitPct = pct;
+    mapWrap.style.flex = "0 0 " + pct + "%";
+    panel.style.flex = "1 1 0%";
+    panel.style.minWidth = "0";
+    panel.style.minHeight = "0";
+  }
+  function clearSplit() {
+    splitPct = null;
+    mapWrap.style.flex = "";
+    panel.style.flex = "";
+    panel.style.minWidth = "";
+    panel.style.minHeight = "";
+  }
+  function loadSplit() {
+    var v = null;
+    try { v = parseFloat(localStorage.getItem(splitKey())); } catch (e) { v = null; }
+    if (v !== null && isFinite(v)) { applySplit(clampPct(v)); return; }
+    clearSplit();
+  }
+  function saveSplit() {
+    if (splitPct === null) return;
+    try {
+      localStorage.setItem(splitKey(), String(Math.round(splitPct * 10) / 10));
+    } catch (e) { /* storage unavailable: the split just will not persist */ }
+  }
+  loadSplit();
+
+  function onOrientationChange() {
+    loadSplit();
+    resizeMapSoon();
+  }
+  if (mq.addEventListener) mq.addEventListener("change", onOrientationChange);
+  else if (mq.addListener) mq.addListener(onOrientationChange);
+
+  /* ----- Drag divider (Pointer Events: touch, pen and mouse) ----- */
+  var dragging = false;
+  var rafQueued = false;
+  function pctFromPointer(e) {
+    var r = mainEl.getBoundingClientRect();
+    var p;
+    if (isPortrait()) {
+      p = (r.height > 0) ? ((e.clientY - r.top) / r.height) * 100 : 50;
+    } else {
+      p = (r.width > 0) ? ((e.clientX - r.left) / r.width) * 100 : 50;
+    }
+    return clampPct(p);
+  }
+  divider.addEventListener("pointerdown", function (e) {
+    dragging = true;
+    try { divider.setPointerCapture(e.pointerId); } catch (err) { /* older browser */ }
+    if (mapEl) mapEl.style.pointerEvents = "none";
+    if (e.preventDefault) e.preventDefault();
+  });
+  divider.addEventListener("pointermove", function (e) {
+    if (!dragging) return;
+    applySplit(pctFromPointer(e));
+    if (!rafQueued) {
+      rafQueued = true;
+      if (window.requestAnimationFrame) {
+        window.requestAnimationFrame(function () { rafQueued = false; resizeMap(); });
+      } else {
+        rafQueued = false;
+        resizeMap();
+      }
+    }
+  });
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    if (mapEl) mapEl.style.pointerEvents = "";
+    resizeMap();
+    saveSplit();
+  }
+  divider.addEventListener("pointerup", endDrag);
+  divider.addEventListener("pointercancel", endDrag);
+
+  /* ----- Full-screen map toggle (layout mode only; no Fullscreen API) ----- */
+  var fullMap = false;
+  var iconExpand = document.getElementById("fsIconExpand");
+  var iconExit = document.getElementById("fsIconExit");
+  fsBtn.addEventListener("click", function () {
+    fullMap = !fullMap;
+    if (fullMap) mainEl.classList.add("map-full");
+    else mainEl.classList.remove("map-full");
+    var label = fullMap ? "Back to split view" : "Full-screen map";
+    fsBtn.setAttribute("aria-label", label);
+    fsBtn.setAttribute("title", label);
+    if (iconExpand) iconExpand.style.display = fullMap ? "none" : "";
+    if (iconExit) iconExit.style.display = fullMap ? "" : "none";
+    resizeMapSoon();
+  });
+
+  /* ----- Version label (header banner, top right) ----- */
+  var versionEl = document.getElementById("appVersion");
+  if (versionEl && typeof APP_VERSION !== "undefined") {
+    versionEl.textContent = APP_VERSION;
+  }
+
+  /* ----- Satellite view toggle -----
+     Esri World Imagery with the Esri reference overlay (boundaries
+     and place names), inserted BELOW every layer the app itself
+     adds, so trails, pack lines, the breadcrumb and the you-dot
+     always draw on top. Satellite tiles are ONLINE ONLY: with no
+     connection they simply do not load, the drawn map stays
+     underneath, and the app keeps working. No error popups. */
+  var satOn = false;
+  var satReady = false;
+  var satBtn = document.getElementById("satBtn");
+  var satBtnLabel = document.getElementById("satBtnLabel");
+  var SAT_IMG_ID = "sat-imagery";
+  var SAT_LBL_ID = "sat-labels";
+
+  function satVis(id, vis) {
+    try {
+      if (typeof map !== "undefined" && map && map.getLayer(id)) {
+        map.setLayoutProperty(id, "visibility", vis);
+      }
+    } catch (e) { /* layer not there: nothing to toggle */ }
+  }
+
+  function setupSatellite() {
+    if (satReady) return;
+    try {
+      if (typeof map === "undefined" || !map) return;
+      if (!map.getSource("esri-imagery")) {
+        map.addSource("esri-imagery", {
+          type: "raster",
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+          tileSize: 256,
+          maxzoom: 18,
+          attribution: "Imagery (c) Esri, Maxar, Earthstar Geographics | (c) OpenStreetMap contributors"
+        });
+      }
+      if (!map.getSource("esri-reference")) {
+        map.addSource("esri-reference", {
+          type: "raster",
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
+          tileSize: 256,
+          maxzoom: 18
+        });
+      }
+      /* "pack-bg" is the first layer the app itself adds on load;
+         inserting before it puts the imagery under the pack
+         drawing, the trails and the breadcrumb. */
+      var beforeId = map.getLayer("pack-bg") ? "pack-bg" : undefined;
+      if (!map.getLayer(SAT_IMG_ID)) {
+        map.addLayer({
+          id: SAT_IMG_ID, type: "raster", source: "esri-imagery",
+          layout: { visibility: "none" }
+        }, beforeId);
+      }
+      if (!map.getLayer(SAT_LBL_ID)) {
+        map.addLayer({
+          id: SAT_LBL_ID, type: "raster", source: "esri-reference",
+          layout: { visibility: "none" }
+        }, beforeId);
+      }
+      satReady = true;
+    } catch (e) { /* style not ready yet: the next click retries */ }
+  }
+
+  function setSatellite(on) {
+    if (!satReady) setupSatellite();
+    if (!satReady) return;
+    satOn = on;
+    var ids = [];
+    try {
+      if (typeof baseLayerIds !== "undefined" && baseLayerIds) ids = baseLayerIds;
+    } catch (e) { ids = []; }
+    var inPack = false;
+    try {
+      inPack = (typeof state !== "undefined" && state && state.mode === "pack");
+    } catch (e) { inPack = false; }
+    var i;
+    if (on) {
+      for (i = 0; i < ids.length; i++) satVis(ids[i], "none");
+      satVis(SAT_IMG_ID, "visible");
+      satVis(SAT_LBL_ID, "visible");
+    } else {
+      satVis(SAT_IMG_ID, "none");
+      satVis(SAT_LBL_ID, "none");
+      /* In pack mode the base layers must stay hidden; pack mode
+         restores them itself when the pack is closed. */
+      if (!inPack) {
+        for (i = 0; i < ids.length; i++) satVis(ids[i], "visible");
+      }
+    }
+    if (satBtnLabel) satBtnLabel.textContent = on ? "Map" : "Satellite";
+    if (satBtn) {
+      satBtn.setAttribute("aria-label", on ? "Back to map view" : "Satellite view");
+      satBtn.setAttribute("title", on ? "Back to map view" : "Satellite view");
+      satBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  if (satBtn) {
+    satBtn.addEventListener("click", function () { setSatellite(!satOn); });
+  }
+  try {
+    if (typeof map !== "undefined" && map && map.on) {
+      map.on("load", setupSatellite);
+      if (map.loaded()) setupSatellite();
+    }
+  } catch (e) { /* no map: the toggle stays inert */ }
+})();
+</script>
+<script>
+/* ================================================================
+   v6 preview ROUND 2 -- five additions plus current-location weather:
+     1. Along-track lifeline distances (inside the Back to start chip)
+     2. Drop-a-pin field notes    -- NEW key "trailwatch.notes.v1"
+     3. Pack Update button        -- main script (updatePack, above)
+     4. Elevation profile         -- NEW keys "trailwatch.elev.*"
+     5. Daylight chip             -- computed inline, no storage
+     6. Current-location weather  -- NEW key "trailwatch.weather.v1"
+   No existing storage key, IndexedDB database or object store is
+   renamed or altered. The lifeline readout only reads the track the
+   app's own follow-me code maintains.
+   ================================================================ */
+(function () {
+  /* ---------------- 1. Along-track lifeline distances ----------------
+     The Back to start chip keeps its straight-line distance and
+     arrow; this adds the length of the line he actually drove, which
+     is also the distance back if he retraces it. It rides inside the
+     chip, so it shows exactly when the chip shows: while following,
+     and afterwards whenever a saved track exists. */
+  var trackStatsEl = document.getElementById("trackStats");
+  function twFmtLen(km) {
+    return km < 1 ? Math.round(km * 1000) + " m" : km.toFixed(1) + " km";
+  }
+  function twTrackKm() {
+    var c = (typeof follow !== "undefined" && follow.crumbs) ? follow.crumbs : [];
+    var total = 0;
+    for (var i = 1; i < c.length; i++) total += haversineKm(c[i - 1], c[i]);
+    return total;
+  }
+  function twUpdateTrackStats() {
+    if (!trackStatsEl) return;
+    if (typeof follow === "undefined" || !follow.crumbs || follow.crumbs.length < 2) {
+      trackStatsEl.textContent = "";
+      return;
+    }
+    var km = twTrackKm();
+    trackStatsEl.innerHTML = "You\u2019ve come <strong>" + twFmtLen(km) + "</strong><br>" +
+      "Back along your line: <strong>" + twFmtLen(km) + "</strong>";
+  }
+  if (typeof updateBackChip === "function") {
+    var twOrigBackChip = updateBackChip;
+    window.updateBackChip = function (live) {
+      twOrigBackChip(live);
+      twUpdateTrackStats();
+    };
+  }
+
+  /* ---------------- 2. Drop-a-pin field notes ---------------- */
+  var NOTES_KEY = "trailwatch.notes.v1";
+  var notes = [];
+  var noteMarkers = {};      /* note id -> maplibregl.Marker */
+  var noteArmed = false;
+  var noteDraft = null;      /* {lat, lon} while a new note is edited */
+  var noteCurrentId = null;  /* note being viewed/edited */
+  var noteMode = "view";     /* "new" | "view" | "edit" */
+  var noteBtn = document.getElementById("noteBtn");
+  var noteModal = document.getElementById("noteModal");
+  var noteViewText = document.getElementById("noteViewText");
+  var noteText = document.getElementById("noteText");
+  var noteEditBtn = document.getElementById("noteEditBtn");
+  var noteDelBtn = document.getElementById("noteDelBtn");
+  var noteSaveBtn = document.getElementById("noteSaveBtn");
+  var noteCancelBtn = document.getElementById("noteCancelBtn");
+  var noteCloseBtn = document.getElementById("noteCloseBtn");
+
+  function twLoadNotes() {
+    try {
+      var raw = localStorage.getItem(NOTES_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) {
+        notes = arr.filter(function (n) {
+          return n && isFinite(n.lat) && isFinite(n.lon) && typeof n.text === "string";
+        });
+      }
+    } catch (e) { notes = []; }
+  }
+  function twSaveNotes() {
+    try { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); } catch (e) { /* full/blocked: notes live for the session */ }
+  }
+  function twNoteById(id) {
+    for (var i = 0; i < notes.length; i++) if (notes[i].id === id) return notes[i];
+    return null;
+  }
+  function twAddNoteMarker(n) {
+    var el = document.createElement("div");
+    el.className = "notePin";
+    el.title = n.text;
+    var mk = new maplibregl.Marker({ element: el, anchor: "bottom" });
+    mk.setLngLat([n.lon, n.lat]).addTo(map);
+    el.addEventListener("click", function (e) {
+      e.stopPropagation();
+      twSetNoteArmed(false);
+      twOpenNote(n.id);
+    });
+    noteMarkers[n.id] = mk;
+  }
+  function twRenderNotes() {
+    for (var id in noteMarkers) { try { noteMarkers[id].remove(); } catch (e) {} }
+    noteMarkers = {};
+    for (var i = 0; i < notes.length; i++) twAddNoteMarker(notes[i]);
+  }
+  function twSetNoteArmed(on) {
+    noteArmed = on;
+    if (noteBtn) {
+      noteBtn.classList.toggle("armed", on);
+      noteBtn.textContent = on ? "Tap the map\u2026" : "Note";
+      noteBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      noteBtn.setAttribute("aria-label", on ? "Tap the map to drop the note" : "Add a note pin");
+    }
+    try { map.getCanvas().style.cursor = on ? "crosshair" : ""; } catch (e) {}
+  }
+  function twShowNoteEditor(mode) {
+    noteMode = mode;
+    var n = (noteCurrentId !== null) ? twNoteById(noteCurrentId) : null;
+    if (mode === "view" && !n) { twCloseNote(); return; }
+    noteModal.hidden = false;
+    var editing = (mode !== "view");
+    noteViewText.style.display = editing ? "none" : "";
+    noteText.style.display = editing ? "" : "none";
+    noteEditBtn.style.display = editing ? "none" : "";
+    noteDelBtn.style.display = editing ? "none" : "";
+    noteCloseBtn.style.display = editing ? "none" : "";
+    noteSaveBtn.style.display = editing ? "" : "none";
+    noteCancelBtn.style.display = editing ? "" : "none";
+    if (editing) {
+      noteText.value = (mode === "edit" && n) ? n.text : "";
+      setTimeout(function () { try { noteText.focus(); } catch (e) {} }, 60);
+    } else {
+      noteViewText.textContent = n.text;
+    }
+  }
+  function twOpenNote(id) {
+    if (!twNoteById(id)) return;
+    noteCurrentId = id;
+    noteDraft = null;
+    twShowNoteEditor("view");
+  }
+  function twCloseNote() {
+    noteModal.hidden = true;
+    noteCurrentId = null;
+    noteDraft = null;
+    noteMode = "view";
+  }
+  function twSaveNoteFromEditor() {
+    var text = noteText.value.replace(/^\s+|\s+$/g, "");
+    if (!text) {
+      if (noteMode === "edit") twShowNoteEditor("view");
+      else twCloseNote();
+      return;
+    }
+    if (noteCurrentId !== null) {
+      var n = twNoteById(noteCurrentId);
+      if (n) {
+        n.text = text;
+        n.ts = Date.now();
+        var mk = noteMarkers[n.id];
+        if (mk) { try { mk.getElement().title = text; } catch (e) {} }
+      }
+    } else if (noteDraft) {
+      var nn = {
+        id: "n" + Date.now().toString(36) + Math.floor(Math.random() * 100000),
+        lat: noteDraft.lat, lon: noteDraft.lon, text: text, ts: Date.now()
+      };
+      notes.push(nn);
+      twAddNoteMarker(nn);
+    } else {
+      twCloseNote();
+      return;
+    }
+    twSaveNotes();
+    twCloseNote();
+  }
+  if (noteBtn) {
+    noteBtn.addEventListener("click", function () { twSetNoteArmed(!noteArmed); });
+  }
+  map.on("click", function (e) {
+    if (!noteArmed) return;
+    twSetNoteArmed(false);
+    noteDraft = { lat: e.lngLat.lat, lon: e.lngLat.lng };
+    noteCurrentId = null;
+    twShowNoteEditor("new");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (noteArmed) twSetNoteArmed(false);
+    else if (noteModal && !noteModal.hidden) {
+      if (noteMode === "edit") twShowNoteEditor("view");
+      else twCloseNote();
+    }
+  });
+  if (noteEditBtn) noteEditBtn.addEventListener("click", function () { twShowNoteEditor("edit"); });
+  if (noteSaveBtn) noteSaveBtn.addEventListener("click", twSaveNoteFromEditor);
+  if (noteCancelBtn) noteCancelBtn.addEventListener("click", function () {
+    if (noteMode === "edit") twShowNoteEditor("view");
+    else twCloseNote();
+  });
+  if (noteCloseBtn) noteCloseBtn.addEventListener("click", twCloseNote);
+  if (noteDelBtn) noteDelBtn.addEventListener("click", function () {
+    var n = (noteCurrentId !== null) ? twNoteById(noteCurrentId) : null;
+    if (!n) { twCloseNote(); return; }
+    if (!window.confirm("Delete this note?")) return;
+    var mk = noteMarkers[n.id];
+    if (mk) { try { mk.remove(); } catch (e) {} delete noteMarkers[n.id]; }
+    notes = notes.filter(function (x) { return x.id !== n.id; });
+    twSaveNotes();
+    twCloseNote();
+  });
+  if (noteModal) noteModal.addEventListener("click", function (e) {
+    if (e.target !== noteModal) return;
+    if (noteMode === "edit") twShowNoteEditor("view");
+    else twCloseNote();
+  });
+  twLoadNotes();
+  twRenderNotes();
+
+  /* ---------------- 4. Elevation profile on the trail card ---------------- */
+  var elevBox = document.getElementById("elevBox");
+  var elevBody = document.getElementById("elevBody");
+  function twElevKey(f) {
+    var c = f.geometry.coordinates;
+    var s = (f.properties.name || "") + "|" + (f.properties.lengthKm || 0) + "|" +
+      c[0].join(",") + "|" + c[c.length - 1].join(",");
+    var h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return "trailwatch.elev." + (h >>> 0).toString(36);
+  }
+  function twSampleCoords(coords, max) {
+    if (coords.length <= max) return coords.slice();
+    var out = [];
+    var step = (coords.length - 1) / (max - 1);
+    for (var i = 0; i < max; i++) out.push(coords[Math.round(i * step)]);
+    return out;
+  }
+  function twElevStats(elevs) {
+    var up = 0, dn = 0, hi = -Infinity, lo = Infinity, i, d;
+    for (i = 0; i < elevs.length; i++) {
+      if (elevs[i] > hi) hi = elevs[i];
+      if (elevs[i] < lo) lo = elevs[i];
+      if (i > 0) {
+        d = elevs[i] - elevs[i - 1];
+        if (d > 0) up += d; else dn -= d;
+      }
+    }
+    return { up: up, dn: dn, hi: hi, lo: lo };
+  }
+  function twElevSvg(elevs, lo, hi) {
+    var W = 300, H = 84, pad = 4;
+    var range = Math.max(10, hi - lo);
+    var pts = [], i, x, y;
+    for (i = 0; i < elevs.length; i++) {
+      x = (elevs.length === 1) ? W / 2 : pad + (i / (elevs.length - 1)) * (W - pad * 2);
+      y = H - pad - ((elevs[i] - lo) / range) * (H - pad * 2);
+      pts.push(x.toFixed(1) + "," + y.toFixed(1));
+    }
+    var line = pts.join(" ");
+    var area = pad + "," + (H - pad) + " " + line + " " + (W - pad) + "," + (H - pad);
+    return '<svg class="elevSvg" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true">' +
+      '<polygon points="' + area + '" fill="rgba(240,188,85,.22)"></polygon>' +
+      '<polyline points="' + line + '" fill="none" stroke="#f0bc55" stroke-width="2"></polyline></svg>';
+  }
+  function twRenderElev(elevs) {
+    var st = twElevStats(elevs);
+    elevBody.innerHTML = twElevSvg(elevs, st.lo, st.hi) +
+      '<div class="elevStats">Up ' + Math.round(st.up) + " m \u00B7 Down " + Math.round(st.dn) +
+      " m \u00B7 Highest " + Math.round(st.hi) + " m</div>";
+  }
+  function twShowElevation(id) {
+    if (!elevBox || !elevBody) return;
+    var f = (typeof findFeature === "function") ? findFeature(id) : null;
+    if (!f || !f.geometry || !f.geometry.coordinates || f.geometry.coordinates.length < 2 ||
+        typeof f.geometry.coordinates[0][0] !== "number") {
+      elevBox.hidden = true;
+      return;
+    }
+    elevBox.hidden = false;
+    var key = twElevKey(f);
+    var cached = null;
+    try {
+      var raw = localStorage.getItem(key);
+      if (raw) cached = JSON.parse(raw);
+    } catch (e) { cached = null; }
+    if (cached && Array.isArray(cached.e) && cached.e.length > 1) {
+      twRenderElev(cached.e);
+      return;
+    }
+    elevBody.innerHTML = '<div class="elevStats">Loading elevation\u2026</div>';
+    var pts = twSampleCoords(f.geometry.coordinates, 100);
+    var lats = [], lons = [], i;
+    for (i = 0; i < pts.length; i++) {
+      lats.push(pts[i][1].toFixed(5));
+      lons.push(pts[i][0].toFixed(5));
+    }
+    var url = "https://api.open-meteo.com/v1/elevation?latitude=" + lats.join(",") +
+      "&longitude=" + lons.join(",");
+    fetch(url).then(function (res) {
+      if (!res.ok) throw new Error("elevation http " + res.status);
+      return res.json();
+    }).then(function (json) {
+      var e = json && json.elevation;
+      if (!Array.isArray(e) || e.length < 2) throw new Error("elevation empty");
+      e = e.map(function (v) { return Math.round(v * 10) / 10; });
+      try { localStorage.setItem(key, JSON.stringify({ e: e })); } catch (err) { /* cache is a bonus, not a requirement */ }
+      if (typeof state !== "undefined" && state.selectedId === id && !elevBox.hidden) twRenderElev(e);
+    }).catch(function () {
+      if (typeof state !== "undefined" && state.selectedId === id && !elevBox.hidden) {
+        elevBody.innerHTML = '<div class="elevStats">Elevation needs a connection</div>';
+      }
+    });
+  }
+  if (typeof onTrailSelected === "function") {
+    var twOrigOnTrailSelected = onTrailSelected;
+    window.onTrailSelected = function (id) {
+      twOrigOnTrailSelected(id);
+      twShowElevation(id);
+    };
+  }
+
+  /* ---------------- 5 + 6. Daylight chip and weather ----------------
+     Both read from the same reference position: the GPS fix when
+     follow-me has one, otherwise the centre of the map. */
+  var condBar = document.getElementById("condBar");
+  var dayChipEl = document.getElementById("dayChip");
+  var wxChipEl = document.getElementById("wxChip");
+
+  function twRefPos() {
+    try {
+      if (typeof follow !== "undefined" && follow.current) return follow.current;
+      var c = map.getCenter();
+      return [c.lng, c.lat];
+    } catch (e) { return null; }
+  }
+  function twFmtClock(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h < 12 ? "AM" : "PM";
+    h = h % 12;
+    if (h === 0) h = 12;
+    return h + ":" + (m < 10 ? "0" : "") + m + " " + ap;
+  }
+  /* Sunrise/sunset, implemented inline so the file stays
+     self-contained: the compact Julian-cycle method (the SunCalc
+     approach). Anchored on the actual instant, so it stays right
+     in western longitudes where sunset falls after midnight UTC.
+     Returns {rise, set} as Dates, or null in polar day/night. */
+  var TW_RAD = Math.PI / 180;
+  var TW_DAY_MS = 864e5;
+  var TW_J1970 = 2440588;
+  var TW_J2000 = 2451545;
+  var TW_OBLIQ = TW_RAD * 23.4397;
+  function twToDays(date) { return date.valueOf() / TW_DAY_MS - 0.5 + TW_J1970 - TW_J2000; }
+  function twFromJulian(j) { return new Date((j + 0.5 - TW_J1970) * TW_DAY_MS); }
+  function twMeanAnomaly(d) { return TW_RAD * (357.5291 + 0.98560028 * d); }
+  function twEclipticLon(M) {
+    var C = TW_RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+    return M + C + TW_RAD * 102.9372 + Math.PI;
+  }
+  function twTransit(ds, M, L) { return TW_J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L); }
+  function twSun(date, lat, lon) {
+    var lw = TW_RAD * -lon;
+    var phi = TW_RAD * lat;
+    var d = twToDays(date);
+    var n = Math.round(d - 0.0009 - lw / (2 * Math.PI));
+    var ds = 0.0009 + lw / (2 * Math.PI) + n;
+    var M = twMeanAnomaly(ds);
+    var L = twEclipticLon(M);
+    var dec = Math.asin(Math.sin(L) * Math.sin(TW_OBLIQ));
+    var Jnoon = twTransit(ds, M, L);
+    var cosW = (Math.sin(TW_RAD * -0.833) - Math.sin(phi) * Math.sin(dec)) /
+               (Math.cos(phi) * Math.cos(dec));
+    if (cosW > 1 || cosW < -1) return null;
+    var w = Math.acos(cosW);
+    var a = 0.0009 + (w + lw) / (2 * Math.PI) + n;
+    var Jset = twTransit(a, M, L);
+    var Jrise = Jnoon - (Jset - Jnoon);
+    return { rise: twFromJulian(Jrise), set: twFromJulian(Jset) };
+  }
+  function twDaylightText(now, lat, lon) {
+    var t = twSun(now, lat, lon);
+    if (!t) return "";
+    if (now >= t.rise && now < t.set) {
+      var mins = Math.round((t.set.getTime() - now.getTime()) / 60000);
+      if (mins >= 60) return "Dark in " + Math.floor(mins / 60) + " h " + (mins % 60) + " m";
+      if (mins > 0) return "Dark in " + mins + " m";
+      return "Dark now";
+    }
+    if (now < t.rise) return "Dark now \u00B7 light " + twFmtClock(t.rise);
+    var t2 = twSun(new Date(now.getTime() + 864e5), lat, lon);
+    if (t2) return "Dark now \u00B7 light " + twFmtClock(t2.rise);
+    return "";
+  }
+
+  var WX_KEY = "trailwatch.weather.v1";
+  var wxLast = null;       /* {ts, lat, lon, text} -- last good reading */
+  var wxFetching = false;
+  try {
+    var wxRaw = localStorage.getItem(WX_KEY);
+    if (wxRaw) wxLast = JSON.parse(wxRaw);
+  } catch (e) { wxLast = null; }
+
+  function twWxCondition(code) {
+    switch (code) {
+      case 0: return "Clear";
+      case 1: case 2: return "Partly cloudy";
+      case 3: return "Cloudy";
+      case 45: case 48: return "Fog";
+      case 51: case 53: case 55: case 56: case 57: return "Drizzle";
+      case 61: return "Light rain";
+      case 63: case 66: case 67: return "Rain";
+      case 65: return "Heavy rain";
+      case 71: return "Light snow";
+      case 73: return "Snow";
+      case 75: case 77: return "Heavy snow";
+      case 80: case 81: case 82: return "Showers";
+      case 85: case 86: return "Snow showers";
+      case 95: case 96: case 99: return "Thunderstorm";
+      default: return "";
+    }
+  }
+  function twRenderWx() {
+    if (!wxChipEl) return;
+    if (wxLast && wxLast.text) wxChipEl.textContent = wxLast.text;
+    else wxChipEl.textContent = "Weather needs a connection";
+  }
+  function twMaybeFetchWx() {
+    var pos = twRefPos();
+    if (!pos) { twRenderWx(); return; }
+    if (wxLast) {
+      var moved = haversineKm([wxLast.lon, wxLast.lat], pos);
+      if ((Date.now() - wxLast.ts) < 15 * 60 * 1000 && moved < 5) { twRenderWx(); return; }
+    }
+    if (wxFetching) return;
+    wxFetching = true;
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + pos[1].toFixed(4) +
+      "&longitude=" + pos[0].toFixed(4) +
+      "&current=temperature_2m,weather_code,wind_speed_10m" +
+      "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+      "&forecast_days=1&timezone=auto";
+    fetch(url).then(function (res) {
+      if (!res.ok) throw new Error("weather http " + res.status);
+      return res.json();
+    }).then(function (json) {
+      wxFetching = false;
+      var cur = json && json.current;
+      var day = json && json.daily;
+      if (!cur || !day || !day.temperature_2m_max || !day.temperature_2m_min) { twRenderWx(); return; }
+      var cond = twWxCondition(cur.weather_code);
+      var text = Math.round(cur.temperature_2m) + "\u00B0C" +
+        (cond ? " \u00B7 " + cond : "") +
+        " \u00B7 Wind " + Math.round(cur.wind_speed_10m) + " km/h" +
+        " \u00B7 H " + Math.round(day.temperature_2m_max[0]) + "\u00B0 / L " +
+        Math.round(day.temperature_2m_min[0]) + "\u00B0";
+      wxLast = { ts: Date.now(), lat: pos[1], lon: pos[0], text: text };
+      try { localStorage.setItem(WX_KEY, JSON.stringify(wxLast)); } catch (e) { /* in-memory copy still works */ }
+      twRenderWx();
+    }).catch(function () {
+      wxFetching = false;
+      twRenderWx();  /* keeps the last good reading, or the calm one-liner */
+    });
+  }
+
+  var condLastPos = null;
+  function twUpdateConditions() {
+    var pos = twRefPos();
+    if (!pos || !condBar) return;
+    condBar.hidden = false;
+    if (dayChipEl) dayChipEl.textContent = twDaylightText(new Date(), pos[1], pos[0]);
+    twMaybeFetchWx();
+    condLastPos = pos;
+  }
+  twRenderWx();
+  twUpdateConditions();
+  map.on("load", function () { twUpdateConditions(); });
+  map.on("moveend", function () {
+    var pos = twRefPos();
+    if (!pos) return;
+    if (!condLastPos || haversineKm(condLastPos, pos) > 2) twUpdateConditions();
+  });
+  setInterval(twUpdateConditions, 60000);
+})();
 </script>
 <script>
 /* TrailWatch service worker: caches the app shell so the app still

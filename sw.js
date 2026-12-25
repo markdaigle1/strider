@@ -9,7 +9,7 @@
  *   network only, never cached. Trail data must stay live; the offline
  *   packs are IndexedDB's job, not this worker's.
  */
-var CACHE = "trailwatch-v1";
+var CACHE = "trailwatch-v2";
 var SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", function (event) {

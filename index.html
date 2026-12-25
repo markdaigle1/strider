@@ -330,7 +330,8 @@
   .packsEmpty{ font-size:14px; color:var(--text-dim); line-height:1.45; }
   .packItem{
     display:flex;
-    align-items:center;
+    flex-direction:column;
+    align-items:stretch;
     gap:10px;
     background:var(--slate-3);
     border:1px solid var(--line);
@@ -342,9 +343,10 @@
     border-color:var(--gold);
     box-shadow:0 0 0 2px rgba(217,164,65,.4);
   }
-  .packItem .pinfo{ flex:1 1 auto; min-width:0; }
-  .packItem .pname{ font-size:16px; font-weight:700; word-break:break-word; }
-  .packItem .pmeta{ font-size:13px; color:var(--text-dim); margin-top:2px; }
+  .packItem .pname{ font-size:16px; font-weight:700; overflow-wrap:break-word; }
+  .packItem .pmeta{ font-size:13px; color:var(--text-dim); }
+  .packBtns{ display:flex; gap:10px; }
+  .packItem .packBtns button{ flex:1 1 0; }
   .packItem button{
     flex:0 0 auto;
     min-height:46px;
@@ -369,10 +371,6 @@
     color:var(--text);
     background:transparent;
     border:1px solid var(--line);
-  }
-  .packItem.editing{
-    flex-direction:column;
-    align-items:stretch;
   }
   .packNameInput{
     width:100%;
@@ -1608,13 +1606,13 @@ function refreshPacksList() {
       } else {
         html +=
           '<div class="packItem' + (active ? " active" : "") + '">' +
-            '<div class="pinfo">' +
-              '<div class="pname">' + escapeHtml(p.name) + "</div>" +
-              '<div class="pmeta">' + fmtDate(p.created) + " · " + n + (n === 1 ? " trail" : " trails") + "</div>" +
+            '<div class="pname">' + escapeHtml(p.name) + "</div>" +
+            '<div class="packBtns">' +
+              (active ? "" : '<button class="packUseBtn" type="button" data-act="use" data-id="' + p.id + '">Use</button>') +
+              '<button class="packRenameBtn" type="button" data-act="rename" data-id="' + p.id + '">Rename</button>' +
+              '<button class="packDelBtn" type="button" data-act="del" data-id="' + p.id + '">Delete</button>' +
             "</div>" +
-            (active ? "" : '<button class="packUseBtn" type="button" data-act="use" data-id="' + p.id + '">Use</button>') +
-            '<button class="packRenameBtn" type="button" data-act="rename" data-id="' + p.id + '">Rename</button>' +
-            '<button class="packDelBtn" type="button" data-act="del" data-id="' + p.id + '">Delete</button>' +
+            '<div class="pmeta">' + fmtDate(p.created) + " · " + n + (n === 1 ? " trail" : " trails") + "</div>" +
           "</div>";
       }
     }

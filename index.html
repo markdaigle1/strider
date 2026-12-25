@@ -365,6 +365,40 @@
     background:transparent;
     border:1px solid var(--line);
   }
+  .packRenameBtn{
+    color:var(--text);
+    background:transparent;
+    border:1px solid var(--line);
+  }
+  .packItem.editing{
+    flex-direction:column;
+    align-items:stretch;
+  }
+  .packNameInput{
+    width:100%;
+    box-sizing:border-box;
+    min-height:52px;
+    padding:10px 12px;
+    font-size:17px;
+    color:var(--text);
+    background:var(--slate-2);
+    border:1.5px solid var(--green-bright);
+    border-radius:10px;
+  }
+  .packEditBtns{ display:flex; gap:10px; margin-top:10px; }
+  .packSaveBtn{
+    flex:1;
+    color:#1c1503;
+    background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+    border:none;
+  }
+  .packCancelBtn{
+    flex:1;
+    color:var(--text);
+    background:transparent;
+    border:1px solid var(--line);
+  }
+  .packEditMsg{ font-size:14px; color:var(--gold-bright); margin-top:8px; line-height:1.4; }
 
   /* ---------- v3: Start / follow-me ---------- */
   #startBtn{
@@ -1198,6 +1232,8 @@ var PACK_LAYER_IDS = ["pack-bg", "pack-water", "pack-waterway", "pack-roads",
 
 var baseLayerIds = [];  /* online style layer ids, captured at map load */
 var packsCache = [];    /* packs read from IndexedDB, newest first */
+var editingPackId = null;   /* pack whose row is in rename-edit mode, if any */
+var editingPackMsg = "";    /* plain-language note shown inside the rename editor */
 var storageOK = false;
 var STORAGE_MSG = "Packs can’t be saved on this device — the browser’s storage " +
   "(IndexedDB) is unavailable or blocked, so offline packs won’t work here. " +
@@ -1558,15 +1594,29 @@ function refreshPacksList() {
       var p = packs[i];
       var active = (state.activePackId === p.id);
       var n = p.trailFeatures ? p.trailFeatures.length : 0;
-      html +=
-        '<div class="packItem' + (active ? " active" : "") + '">' +
-          '<div class="pinfo">' +
-            '<div class="pname">' + escapeHtml(p.name) + "</div>" +
-            '<div class="pmeta">' + fmtDate(p.created) + " · " + n + (n === 1 ? " trail" : " trails") + "</div>" +
-          "</div>" +
-          (active ? "" : '<button class="packUseBtn" type="button" data-act="use" data-id="' + p.id + '">Use</button>') +
-          '<button class="packDelBtn" type="button" data-act="del" data-id="' + p.id + '">Delete</button>' +
-        "</div>";
+      if (editingPackId === p.id) {
+        html +=
+          '<div class="packItem editing' + (active ? " active" : "") + '">' +
+            '<input class="packNameInput" type="text" data-id="' + p.id + '" value="' +
+              escapeHtml(p.name) + '" aria-label="Pack name">' +
+            (editingPackMsg ? '<div class="packEditMsg">' + escapeHtml(editingPackMsg) + "</div>" : "") +
+            '<div class="packEditBtns">' +
+              '<button class="packSaveBtn" type="button" data-act="save" data-id="' + p.id + '">Save</button>' +
+              '<button class="packCancelBtn" type="button" data-act="cancel" data-id="' + p.id + '">Cancel</button>' +
+            "</div>" +
+          "</div>";
+      } else {
+        html +=
+          '<div class="packItem' + (active ? " active" : "") + '">' +
+            '<div class="pinfo">' +
+              '<div class="pname">' + escapeHtml(p.name) + "</div>" +
+              '<div class="pmeta">' + fmtDate(p.created) + " · " + n + (n === 1 ? " trail" : " trails") + "</div>" +
+            "</div>" +
+            (active ? "" : '<button class="packUseBtn" type="button" data-act="use" data-id="' + p.id + '">Use</button>') +
+            '<button class="packRenameBtn" type="button" data-act="rename" data-id="' + p.id + '">Rename</button>' +
+            '<button class="packDelBtn" type="button" data-act="del" data-id="' + p.id + '">Delete</button>' +
+          "</div>";
+      }
     }
     els.packsList.innerHTML = html;
 
@@ -1575,10 +1625,26 @@ function refreshPacksList() {
       (function (btn) {
         btn.addEventListener("click", function () {
           var id = Number(btn.getAttribute("data-id"));
-          if (btn.getAttribute("data-act") === "use") { usePack(id); }
+          var act = btn.getAttribute("data-act");
+          if (act === "use") { usePack(id); }
+          else if (act === "rename") { startRenamePack(id); }
+          else if (act === "save") { saveRenamePack(id); }
+          else if (act === "cancel") { cancelRenamePack(); }
           else { deletePack(id); }
         });
       })(btns[k]);
+    }
+
+    if (editingPackId !== null) {
+      var inp = els.packsList.querySelector("input.packNameInput");
+      if (inp) {
+        inp.focus();
+        inp.select();
+        inp.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") { ev.preventDefault(); saveRenamePack(editingPackId); }
+          else if (ev.key === "Escape") { ev.preventDefault(); cancelRenamePack(); }
+        });
+      }
     }
   }).catch(function () {
     els.packsList.innerHTML = '<div class="packsEmpty">Couldn’t read the saved packs — a storage hiccup. ' +
@@ -1598,7 +1664,49 @@ function usePack(id) {
   if (pack) enterPackMode(pack);
 }
 
+function startRenamePack(id) {
+  editingPackId = id;
+  editingPackMsg = "";
+  refreshPacksList();
+}
+
+function cancelRenamePack() {
+  editingPackId = null;
+  editingPackMsg = "";
+  refreshPacksList();
+}
+
+function saveRenamePack(id) {
+  var inp = els.packsList.querySelector("input.packNameInput");
+  var newName = inp ? inp.value.trim() : "";
+  if (!newName) {
+    editingPackMsg = "A pack needs a name.";
+    refreshPacksList();
+    return;
+  }
+  var pack = findPack(id);
+  if (!pack) { cancelRenamePack(); return; }
+  /* Copy the record and change only the name — id, bbox and the
+     pack's data ride along untouched through the same put the
+     download used. */
+  var updated = {};
+  for (var key in pack) { updated[key] = pack[key]; }
+  updated.name = newName;
+  dbPutPack(updated).then(function () {
+    editingPackId = null;
+    editingPackMsg = "";
+    if (state.activePackId === id) {
+      els.packBannerName.textContent = newName;
+    }
+    refreshPacksList();
+  }).catch(function () {
+    editingPackMsg = "That name wouldn’t save — a storage hiccup. Try again.";
+    refreshPacksList();
+  });
+}
+
 function deletePack(id) {
+  if (editingPackId === id) { editingPackId = null; editingPackMsg = ""; }
   var wasActive = (state.activePackId === id);
   dbDeletePack(id).then(function () {
     if (wasActive) exitPackMode();  /* also refreshes the list */

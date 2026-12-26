@@ -389,6 +389,25 @@
   #packStatusAreas{ margin-bottom:8px; }
   #packStatusAreas:empty{ margin-bottom:0; }
   .packsEmpty{ font-size:14px; color:var(--text-dim); line-height:1.45; }
+  /* v6.7: savedBox fills the Saved trails tab like packsBox */
+  #savedBox{
+    flex:1 1 auto;
+    min-height:0;
+    padding:12px 16px;
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+  .savedEmpty{ font-size:14px; color:var(--text-dim); line-height:1.45; }
+  .savedShowBtn{
+    color:#1c1503;
+    background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+    border:none;
+  }
+  .savedDelBtn{
+    color:var(--text);
+    background:transparent;
+    border:1px solid var(--line);
+  }
   .packItem{
     display:flex;
     flex-direction:column;
@@ -613,6 +632,19 @@
     border:1.5px solid var(--green-bright);
   }
   #trailDetail:not(.ready) .trailBtn{ opacity:.45; pointer-events:none; }
+  /* v6.7: Save trail — always tappable while the card is open (saving
+     does not need the trailhead), gold-filled once the trail is saved. */
+  #tdSaveBtn{
+    color:var(--text);
+    background:var(--slate-3);
+    border:1.5px solid var(--line);
+  }
+  #tdSaveBtn.saved{
+    color:#1c1503;
+    background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+    border:none;
+  }
+  #trailDetail:not(.ready) #tdSaveBtn{ opacity:1; pointer-events:auto; }
 
   /* ---------- v3: QR modal (send to phone) ---------- */
   #qrModal{
@@ -1014,6 +1046,7 @@
     <div id="panelTabs" role="tablist" aria-label="Panel views">
       <button id="tabBtnTrails" class="panelTab active" type="button" role="tab" aria-selected="true">Trails</button>
       <button id="tabBtnAreas" class="panelTab" type="button" role="tab" aria-selected="false">Saved areas</button>
+      <button id="tabBtnSaved" class="panelTab" type="button" role="tab" aria-selected="false">Saved trails</button>
     </div>
     <div id="tabTrails" class="tabBody">
       <div id="panelHead">
@@ -1032,6 +1065,7 @@
         <div class="tdBtns">
           <a id="dirBtn" class="trailBtn" target="_blank" rel="noopener">Directions to the start</a>
           <button id="sendBtn" class="trailBtn" type="button">Send to my phone</button>
+          <button id="tdSaveBtn" class="trailBtn" type="button">Save trail</button>
         </div>
         <div id="elevBox" hidden>
           <div class="elevTitle">Elevation</div>
@@ -1049,6 +1083,11 @@
       <div id="packsBox">
         <div id="packStatusAreas"></div>
         <div id="packsList"><div class="packsEmpty">Checking for saved packs…</div></div>
+      </div>
+    </div>
+    <div id="tabSaved" class="tabBody" hidden>
+      <div id="savedBox">
+        <div id="savedList"><div class="savedEmpty">Checking saved trails…</div></div>
       </div>
     </div>
   </aside>
@@ -1104,7 +1143,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.6";
+var APP_VERSION = "v6.7";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -1142,8 +1181,11 @@ var els = {
   packsList: document.getElementById("packsList"),
   tabBtnTrails: document.getElementById("tabBtnTrails"),
   tabBtnAreas: document.getElementById("tabBtnAreas"),
+  tabBtnSaved: document.getElementById("tabBtnSaved"),
   tabTrails: document.getElementById("tabTrails"),
   tabAreas: document.getElementById("tabAreas"),
+  tabSaved: document.getElementById("tabSaved"),
+  savedList: document.getElementById("savedList"),
   packBanner: document.getElementById("packBanner"),
   packBannerName: document.getElementById("packBannerName"),
   exitPackBtn: document.getElementById("exitPackBtn"),
@@ -1158,6 +1200,7 @@ var els = {
   tdHead: document.getElementById("tdHead"),
   dirBtn: document.getElementById("dirBtn"),
   sendBtn: document.getElementById("sendBtn"),
+  tdSaveBtn: document.getElementById("tdSaveBtn"),
   tdCloseBtn: document.getElementById("tdCloseBtn"),
   qrModal: document.getElementById("qrModal"),
   qrCanvasWrap: document.getElementById("qrCanvasWrap"),
@@ -1391,6 +1434,38 @@ map.on("load", function () {
     layout: { "line-cap": "round", "line-join": "round" },
     filter: ["==", ["get", "id"], -1],
     paint: { "line-color": "#ffd97a", "line-width": 5.5 }
+  });
+
+  /* v6.7: a saved trail being shown (Saved trails tab -> Show) gets
+     its own source + layers, painted like a selection but independent
+     of the "trails" source, so the current list or pack underneath
+     is never touched. Added after baseLayerIds was captured, so pack
+     mode never hides it. */
+  map.addSource("savedtrail", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] }
+  });
+  map.addLayer({
+    id: "savedtrail-halo",
+    type: "line",
+    source: "savedtrail",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#f0bc55", "line-width": 11, "line-opacity": 0.35 }
+  });
+  map.addLayer({
+    id: "savedtrail-line",
+    type: "line",
+    source: "savedtrail",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#ffd97a", "line-width": 5.5 }
+  });
+  /* Tapping the shown saved trail again unselects it, like any trail. */
+  map.on("click", "savedtrail-line", function () { deselectTrail(); });
+  map.on("mouseenter", "savedtrail-line", function () {
+    map.getCanvas().style.cursor = "pointer";
+  });
+  map.on("mouseleave", "savedtrail-line", function () {
+    map.getCanvas().style.cursor = "";
   });
 
   map.on("click", "trails-line", function (e) {
@@ -1752,6 +1827,8 @@ function selectTrail(id, zoomTo) {
   /* v6.6: tapping the already-selected trail (card or map line)
      unselects it instead of re-selecting. */
   if (state.selectedId === id) { deselectTrail(); return; }
+  /* v6.7: selecting a listed trail retires any shown saved trail. */
+  if (shownSavedFeature && shownSavedFeature.properties.id !== id) clearShownSaved();
   state.selectedId = id;
   updateSelectedLayers();
   onTrailSelected(id);  /* v3: trailhead pin + detail box */
@@ -4882,6 +4959,10 @@ function findFeature(id) {
   for (var i = 0; i < state.features.length; i++) {
     if (state.features[i].properties.id === id) return state.features[i];
   }
+  /* v6.7: a saved trail being shown lives outside state.features, in
+     its own id space (negative ids); the selection machinery (detail
+     card, trailhead, elevation, QR) finds it here. */
+  if (shownSavedFeature && shownSavedFeature.properties.id === id) return shownSavedFeature;
   return null;
 }
 
@@ -4899,6 +4980,7 @@ function onTrailSelected(id) {
   els.trailDetail.classList.remove("ready");
   els.tdHead.textContent = "Finding the end nearest a road…";
   els.dirBtn.removeAttribute("href");
+  refreshSaveBtn();  /* v6.7: Save trail / Saved reflects this trail */
 
   if (state.trailhead && state.trailheadFor === id) {
     applyTrailhead();  /* same trail tapped again — already worked out */
@@ -4923,6 +5005,7 @@ function applyTrailhead() {
   els.tdHead.textContent = "Trailhead: " + fmtCoord(coord[1]) + ", " + fmtCoord(coord[0]);
   els.dirBtn.href = directionsUrlFor(coord);
   els.trailDetail.classList.add("ready");
+  refreshSaveBtn();  /* v6.7 */
 }
 
 function computeTrailhead(feature, done) {
@@ -4985,6 +5068,10 @@ function deselectTrail() {
 }
 
 function clearTrailhead() {
+  /* v6.7: every selection clear (new search, pack enter/exit, foot
+     toggle, deselect) also retires a shown saved trail — no stale
+     lines are left behind. */
+  clearShownSaved();
   state.trailhead = null;
   state.trailheadFor = null;
   state.trailheadSeq++;
@@ -5252,6 +5339,7 @@ if (typeof map !== "undefined" && map.on) map.on("rotate", function () {
 els.sendBtn.addEventListener("click", openQrModal);
 els.qrCloseBtn.addEventListener("click", closeQrModal);
 els.tdCloseBtn.addEventListener("click", deselectTrail);  /* v6.6 */
+if (els.tdSaveBtn) els.tdSaveBtn.addEventListener("click", onSaveBtnTapped);  /* v6.7 */
 els.qrModal.addEventListener("click", function (e) {
   if (e.target === els.qrModal) closeQrModal();
 });
@@ -5298,35 +5386,269 @@ if (els.footToggle) {
   });
 }
 
-/* v6.5 preview: panel tabs — Trails | Saved areas. The saved
-   packs moved to their own tab so the Trails tab gives the list
-   the panel's full height. One new storage key — localStorage
+/* v6.5: panel tabs — Trails | Saved areas. The saved packs moved
+   to their own tab so the Trails tab gives the list the panel's
+   full height. One new storage key — localStorage
    "trailwatch.panelTab.v1" ("trails" | "areas"); default
    "trails". Entering a pack (Use) and leaving one (Exit pack)
-   both land the user on the Trails tab. */
+   both land the user on the Trails tab.
+   v6.7: a third tab, Saved trails — the same key now also carries
+   "saved"; no new key for it. */
 var PANEL_TAB_KEY = "trailwatch.panelTab.v1";
 function loadPanelTab() {
-  try { return localStorage.getItem(PANEL_TAB_KEY) === "areas" ? "areas" : "trails"; }
-  catch (e) { return "trails"; }
+  try {
+    var v = localStorage.getItem(PANEL_TAB_KEY);
+    return (v === "areas" || v === "saved") ? v : "trails";
+  } catch (e) { return "trails"; }
 }
 function setPanelTab(tab) {
-  var areas = (tab === "areas");
-  if (els.tabTrails) els.tabTrails.hidden = areas;
-  if (els.tabAreas) els.tabAreas.hidden = !areas;
+  if (tab !== "areas" && tab !== "saved") tab = "trails";
+  if (els.tabTrails) els.tabTrails.hidden = (tab !== "trails");
+  if (els.tabAreas) els.tabAreas.hidden = (tab !== "areas");
+  if (els.tabSaved) els.tabSaved.hidden = (tab !== "saved");
   if (els.tabBtnTrails) {
-    els.tabBtnTrails.classList.toggle("active", !areas);
-    els.tabBtnTrails.setAttribute("aria-selected", areas ? "false" : "true");
+    els.tabBtnTrails.classList.toggle("active", tab === "trails");
+    els.tabBtnTrails.setAttribute("aria-selected", tab === "trails" ? "true" : "false");
   }
   if (els.tabBtnAreas) {
-    els.tabBtnAreas.classList.toggle("active", areas);
-    els.tabBtnAreas.setAttribute("aria-selected", areas ? "true" : "false");
+    els.tabBtnAreas.classList.toggle("active", tab === "areas");
+    els.tabBtnAreas.setAttribute("aria-selected", tab === "areas" ? "true" : "false");
   }
-  try { localStorage.setItem(PANEL_TAB_KEY, areas ? "areas" : "trails"); }
+  if (els.tabBtnSaved) {
+    els.tabBtnSaved.classList.toggle("active", tab === "saved");
+    els.tabBtnSaved.setAttribute("aria-selected", tab === "saved" ? "true" : "false");
+  }
+  try { localStorage.setItem(PANEL_TAB_KEY, tab); }
   catch (e) { /* the choice just will not persist */ }
+  if (tab === "saved") renderSavedTrails();
 }
 if (els.tabBtnTrails) els.tabBtnTrails.addEventListener("click", function () { setPanelTab("trails"); });
 if (els.tabBtnAreas) els.tabBtnAreas.addEventListener("click", function () { setPanelTab("areas"); });
+if (els.tabBtnSaved) els.tabBtnSaved.addEventListener("click", function () { setPanelTab("saved"); });
 setPanelTab(loadPanelTab());
+
+/* ================================================================
+   v6.7 — Saved trails: keep ONE trail for another day.
+
+   The detail card's Save trail button stores the trail itself —
+   name, tags and full geometry — in localStorage under
+   "trailwatch.savedTrails.v1" (the one new key), so a saved trail
+   can be drawn and used with no pack open and no connection.
+   Feature ids are session-only, so a saved record is matched to a
+   live trail by fingerprint: name + lengthKm + first coordinate
+   (5dp). Showing a saved trail builds a feature in its own id
+   space (negative ids) on the dedicated "savedtrail" source and
+   runs it through the normal selection machinery; the current
+   list/pack in state.features is never touched, and every
+   selection clear (see clearTrailhead) retires the drawing.
+   ================================================================ */
+
+var SAVED_TRAILS_KEY = "trailwatch.savedTrails.v1";
+var SAVED_TRAILS_MAX = 50;
+var shownSavedFeature = null;  /* feature built from a saved record while shown */
+var shownSavedSid = null;      /* sid of the record being shown, if any */
+
+function loadSavedTrails() {
+  try {
+    var raw = localStorage.getItem(SAVED_TRAILS_KEY);
+    var arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+function storeSavedTrails(list) {
+  try { localStorage.setItem(SAVED_TRAILS_KEY, JSON.stringify(list)); }
+  catch (e) { /* list just will not persist */ }
+}
+function savedFingerprint(name, lengthKm, firstCoord) {
+  if (!firstCoord) return "";
+  return (name || "") + "|" + (lengthKm || 0) + "|" +
+    Number(firstCoord[0]).toFixed(5) + "," + Number(firstCoord[1]).toFixed(5);
+}
+function featureFingerprint(f) {
+  var c = (f.geometry && f.geometry.coordinates) || [];
+  return savedFingerprint(f.properties.name, f.properties.lengthKm, c[0]);
+}
+function findSavedRecord(fp, list) {
+  list = list || loadSavedTrails();
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    if (r.coords && r.coords.length &&
+        savedFingerprint(r.name, r.lengthKm, r.coords[0]) === fp) return r;
+  }
+  return null;
+}
+
+/* The Save button mirrors the open trail: "Save trail", or gold
+   "Saved" when this trail is already in the list. */
+function refreshSaveBtn() {
+  if (!els.tdSaveBtn) return;
+  var f = (state.selectedId !== null) ? findFeature(state.selectedId) : null;
+  var saved = f ? findSavedRecord(featureFingerprint(f)) : null;
+  els.tdSaveBtn.textContent = saved ? "Saved" : "Save trail";
+  els.tdSaveBtn.classList.toggle("saved", !!saved);
+}
+
+function onSaveBtnTapped() {
+  var f = (state.selectedId !== null) ? findFeature(state.selectedId) : null;
+  if (!f || !f.geometry || !f.geometry.coordinates || f.geometry.coordinates.length < 2) return;
+  var list = loadSavedTrails();
+  var existing = findSavedRecord(featureFingerprint(f), list);
+  if (existing) {
+    /* Toggle off: unsave. If this record is the one being shown,
+       closing the card takes its drawing down with it. */
+    var wasShown = (shownSavedSid === existing.sid);
+    storeSavedTrails(list.filter(function (r) { return r.sid !== existing.sid; }));
+    renderSavedTrails();
+    refreshSaveBtn();
+    if (wasShown) deselectTrail();
+    return;
+  }
+  if (list.length >= SAVED_TRAILS_MAX) {
+    window.alert("Your saved-trails list is full (50) — remove one first.");
+    return;
+  }
+  var sid = Date.now();
+  while (list.some(function (r) { return r.sid === sid; })) sid++;
+  var coords = f.geometry.coordinates.map(function (c) {
+    return [Math.round(c[0] * 1e6) / 1e6, Math.round(c[1] * 1e6) / 1e6];
+  });
+  var pack = (state.mode === "pack") ? findPack(state.activePackId) : null;
+  list.unshift({
+    sid: sid,
+    name: f.properties.name || "",
+    surface: f.properties.surface || "",
+    tracktype: f.properties.tracktype || "",
+    fourwd: !!f.properties.fourwd,
+    difficulty: f.properties.difficulty || "",
+    cls: f.properties.cls || "",
+    lengthKm: f.properties.lengthKm || 0,
+    coords: coords,
+    savedAt: Date.now(),
+    fromPack: pack ? pack.name : null
+  });
+  storeSavedTrails(list);
+  renderSavedTrails();
+  refreshSaveBtn();
+}
+
+function renderSavedTrails() {
+  if (!els.savedList) return;
+  var list = loadSavedTrails();
+  list.sort(function (a, b) { return b.savedAt - a.savedAt; });
+  if (!list.length) {
+    els.savedList.innerHTML = '<div class="savedEmpty">No saved trails yet — open a trail and tap ' +
+      'Save trail to keep it here for another day.</div>';
+    return;
+  }
+  var html = "";
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    var name = r.name ? escapeHtml(r.name) : "Unnamed track";
+    if (r.fourwd) name += '<span class="tag4wd">4WD ONLY</span>';
+    var chip = "";
+    if (r.cls === "foot") chip = ' <span class="chip Foot">On foot</span>';
+    else if (r.difficulty) chip = ' <span class="chip ' + escapeHtml(r.difficulty) + '">' +
+      escapeHtml(r.difficulty) + "</span>";
+    var meta = fmtLength(r.lengthKm) + " · " +
+      (r.surface ? "Surface: " + escapeHtml(r.surface) : "Surface unknown");
+    if (r.tracktype) meta += " · Track grade: " + escapeHtml(r.tracktype.replace("grade", ""));
+    var when = "Saved " + fmtDate(r.savedAt) +
+      (r.fromPack ? " · from " + escapeHtml(r.fromPack) : "");
+    html +=
+      '<div class="packItem savedItem">' +
+        '<div class="pname">' + name + chip + "</div>" +
+        '<div class="pmeta">' + meta + "</div>" +
+        '<div class="pmeta">' + when + "</div>" +
+        '<div class="packBtns">' +
+          '<button class="savedShowBtn" type="button" data-act="show" data-sid="' + r.sid + '">Show</button>' +
+          '<button class="savedDelBtn" type="button" data-act="remove" data-sid="' + r.sid + '">Remove</button>' +
+        "</div>" +
+      "</div>";
+  }
+  els.savedList.innerHTML = html;
+
+  var btns = els.savedList.querySelectorAll("button[data-act]");
+  for (var k = 0; k < btns.length; k++) {
+    (function (btn) {
+      btn.addEventListener("click", function () {
+        var sid = Number(btn.getAttribute("data-sid"));
+        if (btn.getAttribute("data-act") === "show") showSavedTrail(sid);
+        else removeSavedTrail(sid);
+      });
+    })(btns[k]);
+  }
+}
+
+/* Draw a saved trail and open its detail card. Everything comes
+   from the stored record — no pack, no connection needed. The
+   trail runs through the normal selection machinery (trailhead,
+   directions, QR, elevation) via findFeature's saved branch. */
+function showSavedTrail(sid) {
+  var list = loadSavedTrails();
+  var rec = null;
+  for (var i = 0; i < list.length; i++) if (list[i].sid === sid) rec = list[i];
+  if (!rec || !rec.coords || rec.coords.length < 2) return;
+
+  deselectTrail();  /* retire any current selection or shown trail */
+  var feature = {
+    type: "Feature",
+    geometry: { type: "LineString", coordinates: rec.coords },
+    properties: {
+      id: -rec.sid,
+      name: rec.name || "",
+      surface: rec.surface || "",
+      tracktype: rec.tracktype || "",
+      fourwd: !!rec.fourwd,
+      difficulty: rec.difficulty || "",
+      cls: rec.cls || "",
+      lengthKm: rec.lengthKm || 0
+    }
+  };
+  shownSavedFeature = feature;
+  shownSavedSid = rec.sid;
+  var src = map.getSource("savedtrail");
+  if (src) src.setData({ type: "FeatureCollection", features: [feature] });
+
+  state.selectedId = feature.properties.id;
+  updateSelectedLayers();
+  onTrailSelected(feature.properties.id);
+  setPanelTab("trails");  /* the detail card lives on the Trails tab */
+
+  var b = new maplibregl.LngLatBounds();
+  rec.coords.forEach(function (c) { b.extend(c); });
+  var wide = window.innerWidth > 820;
+  map.fitBounds(b, {
+    padding: wide
+      ? { top: 60, bottom: 90, left: 60, right: 400 }
+      : { top: 50, bottom: 120, left: 40, right: 40 },
+    maxZoom: 15,
+    duration: 700
+  });
+}
+
+function removeSavedTrail(sid) {
+  if (!window.confirm("Remove this saved trail?")) return;
+  var list = loadSavedTrails();
+  storeSavedTrails(list.filter(function (r) { return r.sid !== sid; }));
+  if (shownSavedSid === sid) deselectTrail();  /* takes the drawing + card down */
+  renderSavedTrails();
+  refreshSaveBtn();
+}
+
+/* Retire the shown saved trail's drawing. Called from
+   clearTrailhead, so every selection clear takes it down; the
+   record itself stays in the list. */
+function clearShownSaved() {
+  if (!shownSavedFeature) return;
+  shownSavedFeature = null;
+  shownSavedSid = null;
+  try {
+    var src = map.getSource("savedtrail");
+    if (src) src.setData({ type: "FeatureCollection", features: [] });
+  } catch (e) { /* map not ready — nothing drawn yet anyway */ }
+}
+
+renderSavedTrails();
 
 /* Check storage up front: if IndexedDB is unavailable, say so in
    plain language and disable pack downloads — never fail silently. */

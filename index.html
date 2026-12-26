@@ -555,13 +555,35 @@
 
   /* ---------- v3: selected-trail detail (trailhead actions) ---------- */
   #trailDetail{
+    position:relative;
     flex:0 0 auto;
     padding:12px 16px;
     border-bottom:1px solid var(--line);
     background:var(--slate-2);
   }
   #trailDetail[hidden]{ display:none; }
-  #trailDetail .tdName{ font-size:17px; font-weight:700; margin-bottom:2px; word-break:break-word; }
+  /* v6.6: Close button -- the user-facing way to unselect a trail. */
+  #tdCloseBtn{
+    position:absolute;
+    top:6px;
+    right:8px;
+    min-width:40px;
+    min-height:40px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    font-size:24px;
+    line-height:1;
+    font-family:inherit;
+    color:var(--text-dim);
+    background:transparent;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    touch-action:manipulation;
+  }
+  #tdCloseBtn:active{ color:var(--text); background:var(--slate-3); }
+  #trailDetail .tdName{ font-size:17px; font-weight:700; margin-bottom:2px; word-break:break-word; padding-right:44px; }
   #trailDetail .tdHead{ font-size:14px; color:var(--text-dim); margin-bottom:10px; }
   #trailDetail .tdBtns{ display:flex; gap:10px; flex-wrap:wrap; }
   .trailBtn{
@@ -1004,6 +1026,7 @@
         <div id="packStatus"></div>
       </div>
       <div id="trailDetail" hidden>
+        <button id="tdCloseBtn" type="button" aria-label="Close">&times;</button>
         <div class="tdName" id="tdName"></div>
         <div class="tdHead" id="tdHead"></div>
         <div class="tdBtns">
@@ -1081,7 +1104,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.5";
+var APP_VERSION = "v6.6";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -1135,6 +1158,7 @@ var els = {
   tdHead: document.getElementById("tdHead"),
   dirBtn: document.getElementById("dirBtn"),
   sendBtn: document.getElementById("sendBtn"),
+  tdCloseBtn: document.getElementById("tdCloseBtn"),
   qrModal: document.getElementById("qrModal"),
   qrCanvasWrap: document.getElementById("qrCanvasWrap"),
   qrCoords: document.getElementById("qrCoords"),
@@ -1725,6 +1749,9 @@ function updateSelectedLayers() {
 }
 
 function selectTrail(id, zoomTo) {
+  /* v6.6: tapping the already-selected trail (card or map line)
+     unselects it instead of re-selecting. */
+  if (state.selectedId === id) { deselectTrail(); return; }
   state.selectedId = id;
   updateSelectedLayers();
   onTrailSelected(id);  /* v3: trailhead pin + detail box */
@@ -4945,6 +4972,18 @@ function showTrailheadMarker(coord) {
   trailheadMarker.setLngLat(coord).addTo(map);
 }
 
+/* v6.6: the user-facing way to unselect a trail -- the detail card's
+   Close button, tapping the selected trail again, or Escape. Mirrors
+   the clearing steps the foot-toggle handler uses inline: drop the
+   selection, un-highlight the map lines and the card, hide the detail. */
+function deselectTrail() {
+  state.selectedId = null;
+  updateSelectedLayers();
+  clearTrailhead();
+  var cards = els.cards.querySelectorAll(".card");
+  for (var i = 0; i < cards.length; i++) cards[i].classList.remove("selected");
+}
+
 function clearTrailhead() {
   state.trailhead = null;
   state.trailheadFor = null;
@@ -5212,6 +5251,7 @@ if (typeof map !== "undefined" && map.on) map.on("rotate", function () {
 });
 els.sendBtn.addEventListener("click", openQrModal);
 els.qrCloseBtn.addEventListener("click", closeQrModal);
+els.tdCloseBtn.addEventListener("click", deselectTrail);  /* v6.6 */
 els.qrModal.addEventListener("click", function (e) {
   if (e.target === els.qrModal) closeQrModal();
 });
@@ -5752,6 +5792,9 @@ initDB().then(function () {
       if (noteMode === "edit") twShowNoteEditor("view");
       else twCloseNote();
     }
+    /* v6.6: Escape also unselects a trail -- only once the note
+       flows above have had their turn. */
+    else if (state.selectedId !== null) deselectTrail();
   });
   if (noteEditBtn) noteEditBtn.addEventListener("click", function () { twShowNoteEditor("edit"); });
   if (noteSaveBtn) noteSaveBtn.addEventListener("click", twSaveNoteFromEditor);

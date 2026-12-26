@@ -1050,7 +1050,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.3";
+var APP_VERSION = "v6.4";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -1241,9 +1241,9 @@ map.on("load", function () {
   });
 
   /* Soft casing under every vehicle trail line so lines read on any
-     basemap. Foot trails are excluded — they get their own thin
-     dotted layer below, with no casing. Features with no cls at all
-     (packs saved before v6.3) count as vehicle trails here. */
+     basemap. Foot trails are excluded — they get their own two-tone
+     dotted treatment below. Features with no cls at all (packs
+     saved before v6.3) count as vehicle trails here. */
   map.addLayer({
     id: "trails-casing",
     type: "line",
@@ -1257,10 +1257,29 @@ map.on("load", function () {
     }
   });
 
-  /* v6.3 preview: walking trails — a thin dotted line in a neutral
-     pale colour, never a difficulty colour, drawn below the vehicle
-     trails. One source feeds both modes, so this covers online and
-     pack trails alike. */
+  /* Walking trails (v6.3, two-tone since v6.4): never a difficulty
+     colour, drawn below the vehicle trails. One source feeds both
+     modes, so this covers online and pack trails alike. v6.3's pale
+     dotted line read fine on dark satellite imagery but vanished on
+     the light drawn map — so the line is now two-tone: a wide pale
+     casing with a dark slate dotted core. The pair reads on light
+     maps, dark imagery and the pack background alike. */
+  map.addLayer({
+    id: "trails-foot-casing",
+    type: "line",
+    source: "trails",
+    filter: ["==", ["get", "cls"], "foot"],
+    layout: {
+      "line-cap": "round",
+      "line-join": "round",
+      visibility: state.hideFoot ? "none" : "visible"
+    },
+    paint: {
+      "line-color": "#eef2f5",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 9, 4, 13, 5, 16, 6.5],
+      "line-opacity": 0.85
+    }
+  });
   map.addLayer({
     id: "trails-foot",
     type: "line",
@@ -1272,8 +1291,8 @@ map.on("load", function () {
       visibility: state.hideFoot ? "none" : "visible"
     },
     paint: {
-      "line-color": "#d8dee2",
-      "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.2, 13, 2, 16, 3],
+      "line-color": "#2b3644",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2, 13, 2.5, 16, 3],
       "line-dasharray": [2, 2],
       "line-opacity": 0.9
     }
@@ -5163,8 +5182,13 @@ function saveHideFoot() {
   try { localStorage.setItem(HIDE_FOOT_KEY, state.hideFoot ? "1" : "0"); } catch (e) { /* the choice just will not persist */ }
 }
 function applyFootVisibility() {
-  if (typeof map !== "undefined" && map.getLayer && map.getLayer("trails-foot")) {
-    map.setLayoutProperty("trails-foot", "visibility", state.hideFoot ? "none" : "visible");
+  if (typeof map === "undefined" || !map.getLayer) return;
+  /* v6.4: the toggle drives the foot casing and core together. */
+  var footLayers = ["trails-foot-casing", "trails-foot"];
+  for (var i = 0; i < footLayers.length; i++) {
+    if (map.getLayer(footLayers[i])) {
+      map.setLayoutProperty(footLayers[i], "visibility", state.hideFoot ? "none" : "visible");
+    }
   }
 }
 state.hideFoot = loadHideFoot();

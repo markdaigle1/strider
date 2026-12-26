@@ -125,11 +125,6 @@
     border-bottom:1px solid var(--line);
     flex:0 0 auto;
   }
-  #panelHead h2{
-    margin:0 0 4px 0;
-    font-size:19px;
-    font-weight:700;
-  }
   #summary{
     font-size:14px;
     color:var(--text-dim);
@@ -152,16 +147,51 @@
     -webkit-overflow-scrolling:touch;
   }
 
-  /* v6.2 preview: trails list empty — slim strip, My packs gets the room */
+  /* v6.2: trails list empty — the idle box collapses to a slim
+     strip. (v6.5: the packs live on their own tab now, so the
+     freed room no longer needs to feed a packs box here.) */
   #panel.trails-empty #cards{
     flex:0 0 auto;
     max-height:148px;
     padding:8px 12px;
   }
   #panel.trails-empty .stateBox{ padding:10px 12px; }
-  #panel.trails-empty #packsBox{
+
+  /* v6.5 preview: panel tabs — Trails | Saved areas */
+  #panelTabs{
+    display:flex;
+    flex:0 0 auto;
+    border-bottom:1px solid var(--line);
+  }
+  .panelTab{
+    flex:1 1 0;
+    min-height:50px;
+    padding:10px 8px;
+    font-size:16.5px;
+    font-weight:700;
+    color:var(--text-dim);
+    background:transparent;
+    border:none;
+    border-bottom:3px solid transparent;
+    cursor:pointer;
+    touch-action:manipulation;
+  }
+  .panelTab.active{
+    color:var(--gold);
+    background:var(--slate-3);
+    border-bottom-color:var(--gold);
+  }
+  .tabBody{
+    display:flex;
+    flex-direction:column;
     flex:1 1 auto;
-    max-height:none;
+    min-height:0;
+  }
+  .tabBody[hidden]{ display:none; }
+  #downloadBox{
+    flex:0 0 auto;
+    padding:12px 16px;
+    border-bottom:1px solid var(--line);
   }
 
   /* Panel states */
@@ -324,15 +354,13 @@
     white-space:nowrap;
   }
   body.pack-mode #findBtn{ display:none; }
-  body.pack-mode #downloadPackBtn,
-  body.pack-mode #packStatus{ display:none; }
+  body.pack-mode #downloadBox{ display:none; }
 
+  /* v6.5: packsBox fills the Saved areas tab and scrolls inside it */
   #packsBox{
-    flex:0 0 auto;
+    flex:1 1 auto;
+    min-height:0;
     padding:12px 16px;
-    border-bottom:1px solid var(--line);
-    background:var(--slate-2);
-    max-height:42%;
     overflow-y:auto;
     -webkit-overflow-scrolling:touch;
   }
@@ -351,21 +379,15 @@
   }
   #downloadPackBtn:active{ filter:brightness(1.2); }
   #downloadPackBtn[disabled]{ opacity:.6; cursor:wait; }
-  #packStatus{
+  #packStatus, #packStatusAreas{
     font-size:14px;
     color:var(--text-dim);
-    margin-top:8px;
     line-height:1.4;
   }
+  #packStatus{ margin-top:8px; }
   #packStatus:empty{ margin-top:0; }
-  #packsBox h3{
-    margin:12px 0 8px 0;
-    font-size:14px;
-    font-weight:700;
-    letter-spacing:.6px;
-    text-transform:uppercase;
-    color:var(--text-dim);
-  }
+  #packStatusAreas{ margin-bottom:8px; }
+  #packStatusAreas:empty{ margin-bottom:0; }
   .packsEmpty{ font-size:14px; color:var(--text-dim); line-height:1.45; }
   .packItem{
     display:flex;
@@ -967,34 +989,43 @@
   <div id="splitDivider" role="separator" aria-label="Drag to resize the map and the list"><span class="grip"></span></div>
 
   <aside id="panel" class="trails-empty">
-    <div id="panelHead">
-      <h2>Trails</h2>
-      <div id="summary">Nothing loaded yet.</div>
-      <div id="honestNote">Difficulty chips are <strong>derived from map data — not a trail rating</strong>. Always judge the ground in front of you.</div>
-      <label id="footToggleRow"><input type="checkbox" id="footToggle" checked> <span>Walking trails</span></label>
+    <div id="panelTabs" role="tablist" aria-label="Panel views">
+      <button id="tabBtnTrails" class="panelTab active" type="button" role="tab" aria-selected="true">Trails</button>
+      <button id="tabBtnAreas" class="panelTab" type="button" role="tab" aria-selected="false">Saved areas</button>
     </div>
-    <div id="packsBox">
-      <button id="downloadPackBtn" type="button">Download this area as a pack</button>
-      <div id="packStatus"></div>
-      <h3>My packs</h3>
-      <div id="packsList"><div class="packsEmpty">Checking for saved packs…</div></div>
-    </div>
-    <div id="trailDetail" hidden>
-      <div class="tdName" id="tdName"></div>
-      <div class="tdHead" id="tdHead"></div>
-      <div class="tdBtns">
-        <a id="dirBtn" class="trailBtn" target="_blank" rel="noopener">Directions to the start</a>
-        <button id="sendBtn" class="trailBtn" type="button">Send to my phone</button>
+    <div id="tabTrails" class="tabBody">
+      <div id="panelHead">
+        <div id="summary">Nothing loaded yet.</div>
+        <div id="honestNote">Difficulty chips are <strong>derived from map data — not a trail rating</strong>. Always judge the ground in front of you.</div>
+        <label id="footToggleRow"><input type="checkbox" id="footToggle" checked> <span>Walking trails</span></label>
       </div>
-      <div id="elevBox" hidden>
-        <div class="elevTitle">Elevation</div>
-        <div id="elevBody"></div>
+      <div id="downloadBox">
+        <button id="downloadPackBtn" type="button">Download this area as a pack</button>
+        <div id="packStatus"></div>
+      </div>
+      <div id="trailDetail" hidden>
+        <div class="tdName" id="tdName"></div>
+        <div class="tdHead" id="tdHead"></div>
+        <div class="tdBtns">
+          <a id="dirBtn" class="trailBtn" target="_blank" rel="noopener">Directions to the start</a>
+          <button id="sendBtn" class="trailBtn" type="button">Send to my phone</button>
+        </div>
+        <div id="elevBox" hidden>
+          <div class="elevTitle">Elevation</div>
+          <div id="elevBody"></div>
+        </div>
+      </div>
+      <div id="cards">
+        <div class="stateBox">
+          <span class="big">No trails loaded</span>
+          Pan and zoom, then tap <strong>“Find trails here.”</strong>
+        </div>
       </div>
     </div>
-    <div id="cards">
-      <div class="stateBox">
-        <span class="big">No trails loaded</span>
-        Pan and zoom, then tap <strong>“Find trails here.”</strong>
+    <div id="tabAreas" class="tabBody" hidden>
+      <div id="packsBox">
+        <div id="packStatusAreas"></div>
+        <div id="packsList"><div class="packsEmpty">Checking for saved packs…</div></div>
       </div>
     </div>
   </aside>
@@ -1050,7 +1081,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.4";
+var APP_VERSION = "v6.5";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -1084,7 +1115,12 @@ var els = {
   summary: document.getElementById("summary"),
   downloadPackBtn: document.getElementById("downloadPackBtn"),
   packStatus: document.getElementById("packStatus"),
+  packStatusAreas: document.getElementById("packStatusAreas"),
   packsList: document.getElementById("packsList"),
+  tabBtnTrails: document.getElementById("tabBtnTrails"),
+  tabBtnAreas: document.getElementById("tabBtnAreas"),
+  tabTrails: document.getElementById("tabTrails"),
+  tabAreas: document.getElementById("tabAreas"),
   packBanner: document.getElementById("packBanner"),
   packBannerName: document.getElementById("packBannerName"),
   exitPackBtn: document.getElementById("exitPackBtn"),
@@ -1434,10 +1470,11 @@ function escapeHtml(s) {
 
 /* ---------------- Panel states ---------------- */
 
-/* v6.2 preview: keep #panel.trails-empty in step with what the
-   trails list actually holds. The class is on while #cards shows a
-   state box (no trail cards) and no trail detail is open; the CSS
-   then collapses #cards to a slim strip and lets My packs grow.
+/* v6.2: keep #panel.trails-empty in step with what the trails
+   list actually holds. The class is on while #cards shows a state
+   box (no trail cards) and no trail detail is open; the CSS then
+   collapses #cards to a slim strip. (v6.5: the packs moved to
+   their own tab, so the strip is all that remains of the rule.)
    Called at the end of every path that renders into #cards or
    opens/closes the trail detail. */
 function syncTrailsEmpty() {
@@ -2031,7 +2068,12 @@ function pickPackName(baseFeatures, bounds) {
 
 /* ---------------- Download a pack ---------------- */
 
-function setPackStatus(msg) { els.packStatus.textContent = msg; }
+function setPackStatus(msg) {
+  els.packStatus.textContent = msg;
+  /* v6.5: mirror onto the Saved areas tab, so pack update/delete
+     progress is visible on the tab where the tap happened. */
+  if (els.packStatusAreas) els.packStatusAreas.textContent = msg;
+}
 
 function downloadPack() {
   if (state.packing || state.mode === "pack") return;
@@ -2076,7 +2118,7 @@ function downloadPack() {
       els.downloadPackBtn.textContent = "Download this area as a pack";
       setPackStatus("Pack saved — " + pack.trailFeatures.length +
         (pack.trailFeatures.length === 1 ? " trail" : " trails") + ", " +
-        pack.baseFeatures.length + " map features. It’s under My packs below, " +
+        pack.baseFeatures.length + " map features. It’s under Saved areas, " +
         "ready for country with no signal.");
       refreshPacksList();
     })
@@ -2200,8 +2242,8 @@ function refreshPacksList() {
     packs.sort(function (a, b) { return b.id - a.id; });
     packsCache = packs;
     if (!packs.length) {
-      els.packsList.innerHTML = '<div class="packsEmpty">No packs saved yet. Pan the map to an area, ' +
-        'then tap “Download this area as a pack” — it will wait here, ready for country with no signal.</div>';
+      els.packsList.innerHTML = '<div class="packsEmpty">No saved areas yet — download an area as a pack ' +
+        'from the Trails tab, and it will wait here, ready for country with no signal.</div>';
       return;
     }
     var html = "";
@@ -2278,7 +2320,10 @@ function findPack(id) {
 
 function usePack(id) {
   var pack = findPack(id);
-  if (pack) enterPackMode(pack);
+  if (pack) {
+    enterPackMode(pack);
+    setPanelTab("trails");  /* v6.5: put the pack's trails in front of the user */
+  }
 }
 
 function startRenamePack(id) {
@@ -2401,6 +2446,7 @@ function exitPackMode() {
   els.packBanner.hidden = true;
   showIdle();
   refreshPacksList();
+  setPanelTab("trails");  /* v6.5: leaving a pack lands on the Trails tab */
 }
 
 /* ---- Embedded QR generator: qrcode-generator by Kazuhiko Arase,
@@ -5211,6 +5257,36 @@ if (els.footToggle) {
     if (state.features.length) renderCards(state.features);
   });
 }
+
+/* v6.5 preview: panel tabs — Trails | Saved areas. The saved
+   packs moved to their own tab so the Trails tab gives the list
+   the panel's full height. One new storage key — localStorage
+   "trailwatch.panelTab.v1" ("trails" | "areas"); default
+   "trails". Entering a pack (Use) and leaving one (Exit pack)
+   both land the user on the Trails tab. */
+var PANEL_TAB_KEY = "trailwatch.panelTab.v1";
+function loadPanelTab() {
+  try { return localStorage.getItem(PANEL_TAB_KEY) === "areas" ? "areas" : "trails"; }
+  catch (e) { return "trails"; }
+}
+function setPanelTab(tab) {
+  var areas = (tab === "areas");
+  if (els.tabTrails) els.tabTrails.hidden = areas;
+  if (els.tabAreas) els.tabAreas.hidden = !areas;
+  if (els.tabBtnTrails) {
+    els.tabBtnTrails.classList.toggle("active", !areas);
+    els.tabBtnTrails.setAttribute("aria-selected", areas ? "false" : "true");
+  }
+  if (els.tabBtnAreas) {
+    els.tabBtnAreas.classList.toggle("active", areas);
+    els.tabBtnAreas.setAttribute("aria-selected", areas ? "true" : "false");
+  }
+  try { localStorage.setItem(PANEL_TAB_KEY, areas ? "areas" : "trails"); }
+  catch (e) { /* the choice just will not persist */ }
+}
+if (els.tabBtnTrails) els.tabBtnTrails.addEventListener("click", function () { setPanelTab("trails"); });
+if (els.tabBtnAreas) els.tabBtnAreas.addEventListener("click", function () { setPanelTab("areas"); });
+setPanelTab(loadPanelTab());
 
 /* Check storage up front: if IndexedDB is unavailable, say so in
    plain language and disable pack downloads — never fail silently. */

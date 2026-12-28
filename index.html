@@ -697,6 +697,13 @@
     background:linear-gradient(180deg,var(--gold-bright),var(--gold));
     border:none;
   }
+  #chainAutoBtn{
+    width:100%;
+    margin-bottom:10px;
+    color:var(--text);
+    background:var(--slate-3);
+    border:1.5px solid var(--green-bright);
+  }
   #chainSaveBtn, #chainDoneBtn, #chainClearBtn{
     color:var(--text);
     background:var(--slate-3);
@@ -1146,6 +1153,7 @@
         <div class="chainTitle">Route to a road</div>
         <div id="chainText"></div>
         <div id="chainRoads"></div>
+        <button id="chainAutoBtn" class="trailBtn" type="button">Pick the route in for me</button>
         <div class="tdBtns">
           <button id="chainSendBtn" class="trailBtn" type="button">Send the start to my phone</button>
           <button id="chainSaveBtn" class="trailBtn" type="button">Save route</button>
@@ -1227,7 +1235,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.8";
+var APP_VERSION = "v6.9";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -1290,6 +1298,7 @@ var els = {
   chainText: document.getElementById("chainText"),
   chainRoads: document.getElementById("chainRoads"),
   chainSendBtn: document.getElementById("chainSendBtn"),
+  chainAutoBtn: document.getElementById("chainAutoBtn"),
   chainSaveBtn: document.getElementById("chainSaveBtn"),
   chainDoneBtn: document.getElementById("chainDoneBtn"),
   chainClearBtn: document.getElementById("chainClearBtn"),
@@ -5309,7 +5318,8 @@ var chain = {
   access: null,        /* {coord, roadName} once a road is reached */
   roadsState: "idle",  /* idle | checking | ok | offline */
   seq: 0,              /* guards async road checks */
-  attachedRid: null    /* saved-route record attached, if any */
+  attachedRid: null,   /* saved-route record attached, if any */
+  notice: ""           /* v6.9: one-shot message from the auto-pick */
 };
 var accessMarker = null;
 
@@ -5367,6 +5377,7 @@ function exitChainMode() {
 function toggleChainTrail(id) {
   var f = findFeature(id);
   if (!f) return;
+  chain.notice = "";
   var key = chainKeyForFeature(f);
   if (chain.members[key]) {
     if (id === chain.anchorId) return;  /* the anchor stays */
@@ -5413,6 +5424,7 @@ function clearChainState() {
   chain.roadsState = "idle";
   chain.seq++;
   chain.attachedRid = null;
+  chain.notice = "";
   var src = (typeof map !== "undefined" && map && map.getSource) ? map.getSource("chain") : null;
   if (src) src.setData({ type: "FeatureCollection", features: [] });
   if (accessMarker) accessMarker.remove();
@@ -5544,6 +5556,196 @@ function checkChainRoads() {
     });
 }
 
+/* ---- v6.9: auto-pick the route in ----
+   The second way to build a chain (Mark, Dec 28, 2026: "when you
+   pick a trail, have it pick the route in from the nearest road —
+   have the two options"): a graph search over the trails loaded
+   right now finds the shortest chain from the anchor trail to the
+   nearest road. Pure geometry over the loaded features; the manual
+   tap-to-build stays available beside it. */
+
+function findRouteIn(features, roads, anchorId) {
+  function vkey(c) { return Math.round(c[0] * 1e6) + "," + Math.round(c[1] * 1e6); }
+  var adj = {};    /* vkey -> [{to, w, way}] */
+  var wayFeat = {};
+  function addAdj(a, b, w, way) {
+    (adj[a] = adj[a] || []).push({ to: b, w: w, way: way });
+    (adj[b] = adj[b] || []).push({ to: a, w: w, way: way });
+  }
+  var i, j;
+  for (i = 0; i < features.length; i++) {
+    var f = features[i];
+    if (!f.geometry || !f.geometry.coordinates || f.geometry.coordinates.length < 2) continue;
+    wayFeat[f.properties.id] = f;
+    var cs = f.geometry.coordinates;
+    for (j = 1; j < cs.length; j++) {
+      addAdj(vkey(cs[j - 1]), vkey(cs[j]), haversineKm(cs[j - 1], cs[j]), f.properties.id);
+    }
+  }
+
+  /* Vertices that touch a road (road bounding boxes pre-filter the
+     segment tests, so a big loaded area stays quick). */
+  var roadBoxes = [];
+  for (i = 0; i < roads.length; i++) {
+    var rc = roads[i].coords, mnx = 180, mny = 90, mxx = -180, mxy = -90;
+    for (j = 0; j < rc.length; j++) {
+      if (rc[j][0] < mnx) mnx = rc[j][0];
+      if (rc[j][1] < mny) mny = rc[j][1];
+      if (rc[j][0] > mxx) mxx = rc[j][0];
+      if (rc[j][1] > mxy) mxy = rc[j][1];
+    }
+    roadBoxes.push({ coords: rc, mnx: mnx, mny: mny, mxx: mxx, mxy: mxy });
+  }
+  var goals = {};
+  var padDeg = 0.001;  /* ~100 m */
+  for (var key in adj) {
+    if (!adj.hasOwnProperty(key)) continue;
+    var parts = key.split(","), vx = Number(parts[0]) / 1e6, vy = Number(parts[1]) / 1e6;
+    for (i = 0; i < roadBoxes.length; i++) {
+      var rb = roadBoxes[i];
+      if (vx < rb.mnx - padDeg || vx > rb.mxx + padDeg ||
+          vy < rb.mny - padDeg || vy > rb.mxy + padDeg) continue;
+      var line = rb.coords;
+      for (j = 1; j < line.length; j++) {
+        if (projToSeg([vx, vy], line[j - 1], line[j]).d <= CHAIN_ROAD_TOL_KM) {
+          goals[key] = true; break;
+        }
+      }
+      if (goals[key]) break;
+    }
+  }
+
+  var anchor = wayFeat[anchorId];
+  if (!anchor) return null;
+
+  /* Dijkstra from every vertex of the anchor trail (distance 0). */
+  var dist = {}, prev = {}, done = {};
+  var heap = [];
+  function hpush(item) {
+    heap.push(item);
+    var c = heap.length - 1;
+    while (c > 0) {
+      var p = (c - 1) >> 1;
+      if (heap[p][0] <= heap[c][0]) break;
+      var t = heap[p]; heap[p] = heap[c]; heap[c] = t; c = p;
+    }
+  }
+  function hpop() {
+    var top = heap[0], last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      var c = 0;
+      for (;;) {
+        var l = 2 * c + 1, r = l + 1, s = c;
+        if (l < heap.length && heap[l][0] < heap[s][0]) s = l;
+        if (r < heap.length && heap[r][0] < heap[s][0]) s = r;
+        if (s === c) break;
+        var t = heap[s]; heap[s] = heap[c]; heap[c] = t; c = s;
+      }
+    }
+    return top;
+  }
+  var acs = anchor.geometry.coordinates;
+  for (i = 0; i < acs.length; i++) {
+    var k0 = vkey(acs[i]);
+    dist[k0] = 0;
+    prev[k0] = { from: null, way: anchorId };
+    hpush([0, k0]);
+  }
+  var goalKey = null;
+  while (heap.length) {
+    var cur = hpop(), d = cur[0], vk = cur[1];
+    if (done[vk]) continue;
+    done[vk] = true;
+    if (goals[vk]) { goalKey = vk; break; }
+    var edges = adj[vk] || [];
+    for (i = 0; i < edges.length; i++) {
+      var nd = d + edges[i].w;
+      if (dist[edges[i].to] === undefined || nd < dist[edges[i].to]) {
+        dist[edges[i].to] = nd;
+        prev[edges[i].to] = { from: vk, way: edges[i].way };
+        hpush([nd, edges[i].to]);
+      }
+    }
+  }
+  if (!goalKey) return null;
+
+  var wayOrder = [], seenWay = {};
+  var ck = goalKey;
+  while (ck) {
+    var w = prev[ck].way;
+    if (!seenWay[w]) { seenWay[w] = true; wayOrder.unshift(w); }
+    ck = prev[ck].from;
+  }
+  var members = [];
+  for (i = 0; i < wayOrder.length; i++) {
+    if (wayFeat[wayOrder[i]]) members.push(wayFeat[wayOrder[i]]);
+  }
+  return { members: members, distKm: Math.round(dist[goalKey] * 10) / 10 };
+}
+
+function autoPickRoute() {
+  var anchor = (chain.anchorId !== null && chain.anchorId !== -1)
+    ? findFeature(chain.anchorId) : null;
+  if (!anchor) return;
+  var seq = ++chain.seq;
+  chain.roadsState = "checking";
+  chain.notice = "Finding the route in…";
+  renderChainBox();
+
+  var finish = function (roads) {
+    if (seq !== chain.seq) return;
+    var res = findRouteIn(state.features, roads, chain.anchorId);
+    if (!res) {
+      chain.roadsState = "ok";
+      chain.candidates = []; chain.access = null;
+      chain.notice = "No route in found among the trails loaded here — the way in may run through trails outside this area. A pack covering the whole area gives the search more to work with, or build the route by tapping trails.";
+      refreshChainDrawing();
+      renderChainBox();
+      refreshChainSendTargets();
+      return;
+    }
+    chain.members = {}; chain.order = [];
+    for (var i = 0; i < res.members.length; i++) {
+      var key = chainKeyForFeature(res.members[i]);
+      chain.members[key] = chainMemberFromFeature(res.members[i]);
+      chain.order.push(key);
+    }
+    chain.notice = "";
+    applyChainCandidates(findChainAccess(chainMembers(), roads));
+    chain.notice = "Picked the shortest route in — " + fmtLength(chainTotalKm()) +
+      " of trail" + (chain.access
+        ? " from " + (chain.access.roadName || "an unnamed road")
+        : "") + ". Tap trails to adjust it.";
+    renderChainBox();
+  };
+
+  if (state.mode === "pack") { finish(chainRoadsFromPack()); return; }
+  var memberShapes = [];
+  for (var i = 0; i < state.features.length; i++) {
+    memberShapes.push(chainMemberFromFeature(state.features[i]));
+  }
+  overpassFetch(buildChainRoadQuery(memberShapes), 45000)
+    .then(function (json) {
+      if (seq !== chain.seq) return;
+      var roads = [];
+      var elements = (json && json.elements) ? json.elements : [];
+      for (var j = 0; j < elements.length; j++) {
+        var el = elements[j];
+        if (el.type !== "way" || !el.geometry || el.geometry.length < 2) continue;
+        roads.push({ name: (el.tags && el.tags.name) || "",
+          coords: el.geometry.map(function (p) { return [p.lon, p.lat]; }) });
+      }
+      finish(roads);
+    })
+    .catch(function () {
+      if (seq !== chain.seq) return;
+      chain.roadsState = "offline";
+      chain.notice = "";
+      renderChainBox();
+    });
+}
+
 /* ---- The chain box ---- */
 
 function renderChainBox() {
@@ -5555,11 +5757,12 @@ function renderChainBox() {
   var ms = chainMembers();
   var txt = "";
   if (chain.editing) {
-    txt = "Building your route: tap trails on the map to add or remove them. ";
+    txt = "Building your route: tap trails on the map to add or remove them, or let the app pick the route in. ";
   }
   txt += ms.length + (ms.length === 1 ? " trail" : " trails") + " · " +
     fmtLength(chainTotalKm()) + " of trail. ";
-  if (chain.roadsState === "checking") txt += "Checking for a road…";
+  if (chain.notice) txt += chain.notice;
+  else if (chain.roadsState === "checking") txt += "Checking for a road…";
   else if (chain.roadsState === "offline") txt += "The road check needs a connection — the route still saves, and its start point can be set when you have signal.";
   else if (chain.access) {
     txt += "Reaches " + (chain.access.roadName || "an unnamed road") +
@@ -5568,6 +5771,7 @@ function renderChainBox() {
     txt += "No road reached yet — keep adding trails toward a road.";
   }
   els.chainText.textContent = txt;
+  if (els.chainAutoBtn) els.chainAutoBtn.style.display = chain.editing ? "" : "none";
 
   els.chainRoads.innerHTML = "";
   if (chain.candidates.length > 1) {
@@ -6038,6 +6242,7 @@ if (els.tdRouteBtn) els.tdRouteBtn.addEventListener("click", function () {
   if (chain.editing) exitChainMode(); else enterChainMode();
 });  /* v6.8 */
 if (els.chainSendBtn) els.chainSendBtn.addEventListener("click", openChainQr);
+if (els.chainAutoBtn) els.chainAutoBtn.addEventListener("click", autoPickRoute);  /* v6.9 */
 if (els.chainSaveBtn) els.chainSaveBtn.addEventListener("click", onChainSaveBtn);
 if (els.chainDoneBtn) els.chainDoneBtn.addEventListener("click", exitChainMode);
 if (els.chainClearBtn) els.chainClearBtn.addEventListener("click", function () { clearChainState(); });

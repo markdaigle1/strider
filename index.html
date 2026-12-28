@@ -1235,7 +1235,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.9";
+var APP_VERSION = "v6.10";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -5244,6 +5244,18 @@ function openQrModal() {
   if (qrPayload) {
     pt = qrPayload.coord; label = qrPayload.label; hint = qrPayload.hint;
     qrPayload = null;
+  } else if (typeof chain !== "undefined" && chain && chain.access &&
+             state.selectedId !== null && chain.anchorId === state.selectedId) {
+    /* v6.10: the trail card's own Send button honours the chain's road
+       start too. In v6.8 only the Directions link and the chain box's
+       separate send button were re-pointed, so this button still sent
+       the trailhead -- Mark's field test caught it Dec 28 (his QR modal
+       showed the trailhead coords 49.300597, -122.421438). Deciding at
+       tap time covers every send path at once. */
+    pt = chain.access.coord;
+    label = chain.access.roadName || "Route start";
+    hint = "Point your phone's camera at the code -- RoadWatch opens where your route meets " +
+      (chain.access.roadName || "the road") + ". The trail route itself stays in TrailWatch.";
   }
   if (!pt) return;
   if (els.qrHint) {

@@ -1245,7 +1245,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.12";
+var APP_VERSION = "v6.13";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -5909,14 +5909,55 @@ function onChainSaveBtn() {
   renderChainBox();
 }
 
+/* v6.13: find the live feature whose geometry IS the given coords --
+   same points in the same or reverse order, within rounding. The
+   match must use the whole line: a single endpoint is shared with
+   the neighbouring trail at every junction in a chain, so endpoint
+   matching picks the wrong trail (the first harness run proved it).
+   The point-count check runs first, so this stays cheap over a big
+   pack. Record coords were rounded to 6dp when saved, so a true
+   match agrees at every vertex to well under the 1e-5 tolerance. */
+function liveFeatureForCoords_(coords) {
+  if (!coords || !coords.length || !state.features) return null;
+  var n = coords.length;
+  for (var i = 0; i < state.features.length; i++) {
+    var g = state.features[i].geometry;
+    if (!g || !g.coordinates || g.coordinates.length !== n) continue;
+    var lc = g.coordinates;
+    var fwd = true, rev = true;
+    for (var j = 0; j < n; j++) {
+      if (Math.abs(lc[j][0] - coords[j][0]) > 1e-5 ||
+          Math.abs(lc[j][1] - coords[j][1]) > 1e-5) fwd = false;
+      var rc = lc[n - 1 - j];
+      if (Math.abs(rc[0] - coords[j][0]) > 1e-5 ||
+          Math.abs(rc[1] - coords[j][1]) > 1e-5) rev = false;
+      if (!fwd && !rev) break;
+    }
+    if (fwd || rev) return state.features[i];
+  }
+  return null;
+}
+
 function attachChainFromRecord(rec, anchorFeature) {
   chain.members = {}; chain.order = [];
   for (var i = 0; i < rec.members.length; i++) {
     var key = "saved" + i;
-    chain.members[key] = {
+    var member = {
       id: null, name: rec.members[i].name || "",
       lengthKm: rec.members[i].lengthKm || 0, coords: rec.members[i].coords
     };
+    /* v6.13: when a restored member is a live trail in the current
+       list, key it by that trail (riding the live geometry), so
+       tapping it while editing the route removes it. Before, restored
+       members kept savedN keys that no tap could ever match, so parts
+       of a restored route could not be removed -- a tap quietly added
+       an invisible duplicate instead (Mark, Dec 28). */
+    var live = liveFeatureForCoords_(rec.members[i].coords);
+    if (live) {
+      key = chainKeyForFeature(live);
+      member = chainMemberFromFeature(live);
+    }
+    chain.members[key] = member;
     chain.order.push(key);
   }
   /* The anchor, when it is in the current list, rides as its live

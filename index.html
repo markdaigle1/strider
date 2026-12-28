@@ -1235,7 +1235,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.10";
+var APP_VERSION = "v6.11";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -6447,6 +6447,15 @@ function onSaveBtnTapped() {
   storeSavedTrails(list);
   renderSavedTrails();
   refreshSaveBtn();
+  /* v6.11: if a route in (chain) is built for this trail, Save trail
+     keeps the route as well. Mark saved after an auto-pick (Dec 28) and
+     found only the trail kept, because the route lived behind a second
+     button in the chain box. One save on the card now keeps both; the
+     route stays independently removable in the Saved tab. */
+  if (typeof chain !== "undefined" && chain && chain.order && chain.order.length &&
+      chain.anchorId === state.selectedId) {
+    onChainSaveBtn();
+  }
 }
 
 function renderSavedTrails() {

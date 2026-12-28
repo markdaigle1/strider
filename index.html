@@ -294,6 +294,9 @@
   /* v6.3 preview: walking trails — neutral pale chip, grey card edge,
      and the show/hide row in the Trails header. */
   .chip.Foot{ background:#d8dee2; }
+  /* v6.8: saved-route chip + the Saved routes list head. */
+  .chip.Route{ background:var(--gold-bright); }
+  .savedHead{ font-size:16px; font-weight:700; margin:4px 0 10px; }
   .card.foot{ border-left-color:#8d99a3; }
   .card.selected.foot{ border-left-color:var(--gold); }
   #footToggleRow{
@@ -645,6 +648,72 @@
     border:none;
   }
   #trailDetail:not(.ready) #tdSaveBtn{ opacity:1; pointer-events:auto; }
+  /* v6.8: Route to a road — same always-tappable treatment as Save. */
+  #tdRouteBtn{
+    color:var(--text);
+    background:var(--slate-3);
+    border:1.5px solid var(--line);
+  }
+  #tdRouteBtn.on{
+    color:#1c1503;
+    background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+    border:none;
+  }
+  #trailDetail:not(.ready) #tdRouteBtn{ opacity:1; pointer-events:auto; }
+
+  /* ---------- v6.8: chain box (route to a road) ---------- */
+  #chainBox{
+    flex:0 0 auto;
+    padding:12px 16px;
+    border-bottom:1px solid var(--line);
+    background:var(--slate-2);
+  }
+  #chainBox[hidden]{ display:none; }
+  #chainBox .chainTitle{ font-size:16px; font-weight:700; margin-bottom:2px; }
+  #chainText{ font-size:14px; color:var(--text-dim); line-height:1.45; margin-bottom:10px; }
+  #chainRoads{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  #chainRoads:empty{ margin-bottom:0; }
+  .roadChip{
+    min-height:44px;
+    padding:8px 14px;
+    font-size:15px;
+    font-weight:700;
+    font-family:inherit;
+    border-radius:999px;
+    cursor:pointer;
+    touch-action:manipulation;
+    color:var(--text);
+    background:var(--slate-3);
+    border:1.5px solid var(--line);
+  }
+  .roadChip.on{
+    color:#1c1503;
+    background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+    border:none;
+  }
+  #chainBox .tdBtns{ display:flex; gap:10px; flex-wrap:wrap; }
+  #chainSendBtn{
+    color:#1c1503;
+    background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+    border:none;
+  }
+  #chainSaveBtn, #chainDoneBtn, #chainClearBtn{
+    color:var(--text);
+    background:var(--slate-3);
+    border:1.5px solid var(--line);
+  }
+  #chainSaveBtn.saved{
+    color:#1c1503;
+    background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+    border:none;
+  }
+  .accessPin{
+    width:26px; height:26px;
+    border-radius:50%;
+    background:var(--gold);
+    border:3px solid #10151a;
+    box-shadow:0 1px 6px rgba(0,0,0,.5);
+  }
 
   /* ---------- v3: QR modal (send to phone) ---------- */
   #qrModal{
@@ -1066,10 +1135,22 @@
           <a id="dirBtn" class="trailBtn" target="_blank" rel="noopener">Directions to the start</a>
           <button id="sendBtn" class="trailBtn" type="button">Send to my phone</button>
           <button id="tdSaveBtn" class="trailBtn" type="button">Save trail</button>
+          <button id="tdRouteBtn" class="trailBtn" type="button">Route to a road</button>
         </div>
         <div id="elevBox" hidden>
           <div class="elevTitle">Elevation</div>
           <div id="elevBody"></div>
+        </div>
+      </div>
+      <div id="chainBox" hidden>
+        <div class="chainTitle">Route to a road</div>
+        <div id="chainText"></div>
+        <div id="chainRoads"></div>
+        <div class="tdBtns">
+          <button id="chainSendBtn" class="trailBtn" type="button">Send the start to my phone</button>
+          <button id="chainSaveBtn" class="trailBtn" type="button">Save route</button>
+          <button id="chainDoneBtn" class="trailBtn" type="button">Done</button>
+          <button id="chainClearBtn" class="trailBtn" type="button">Clear</button>
         </div>
       </div>
       <div id="cards">
@@ -1086,6 +1167,9 @@
       </div>
     </div>
     <div id="tabSaved" class="tabBody" hidden>
+      <div id="routesBox">
+        <div id="routesList"></div>
+      </div>
       <div id="savedBox">
         <div id="savedList"><div class="savedEmpty">Checking saved trails…</div></div>
       </div>
@@ -1100,7 +1184,7 @@
     <div class="qrTitle">Send to my phone</div>
     <div id="qrCanvasWrap"></div>
     <div class="qrCoords" id="qrCoords"></div>
-    <div class="qrHint">Point your phone's camera at the code — RoadWatch opens at the trailhead.</div>
+    <div class="qrHint" id="qrHint">Point your phone's camera at the code — RoadWatch opens at the trailhead.</div>
     <button id="qrCloseBtn" type="button">Close</button>
   </div>
 </div>
@@ -1143,7 +1227,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.7";
+var APP_VERSION = "v6.8";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -1201,6 +1285,16 @@ var els = {
   dirBtn: document.getElementById("dirBtn"),
   sendBtn: document.getElementById("sendBtn"),
   tdSaveBtn: document.getElementById("tdSaveBtn"),
+  tdRouteBtn: document.getElementById("tdRouteBtn"),
+  chainBox: document.getElementById("chainBox"),
+  chainText: document.getElementById("chainText"),
+  chainRoads: document.getElementById("chainRoads"),
+  chainSendBtn: document.getElementById("chainSendBtn"),
+  chainSaveBtn: document.getElementById("chainSaveBtn"),
+  chainDoneBtn: document.getElementById("chainDoneBtn"),
+  chainClearBtn: document.getElementById("chainClearBtn"),
+  routesList: document.getElementById("routesList"),
+  qrHint: document.getElementById("qrHint"),
   tdCloseBtn: document.getElementById("tdCloseBtn"),
   qrModal: document.getElementById("qrModal"),
   qrCanvasWrap: document.getElementById("qrCanvasWrap"),
@@ -1458,6 +1552,28 @@ map.on("load", function () {
     source: "savedtrail",
     layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": "#ffd97a", "line-width": 5.5 }
+  });
+
+  /* v6.8: a route-to-a-road chain gets its own source, drawn gold
+     like a selection but independent of the trails source, so the
+     chain survives list changes and pack switches. */
+  map.addSource("chain", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] }
+  });
+  map.addLayer({
+    id: "chain-halo",
+    type: "line",
+    source: "chain",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#f0bc55", "line-width": 12, "line-opacity": 0.3 }
+  });
+  map.addLayer({
+    id: "chain-line",
+    type: "line",
+    source: "chain",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#ffcf4d", "line-width": 6 }
   });
   /* Tapping the shown saved trail again unselects it, like any trail. */
   map.on("click", "savedtrail-line", function () { deselectTrail(); });
@@ -1824,6 +1940,9 @@ function updateSelectedLayers() {
 }
 
 function selectTrail(id, zoomTo) {
+  /* v6.8: while a route-to-a-road chain is being built, taps add or
+     remove trails from the chain instead of selecting. */
+  if (typeof chain !== "undefined" && chain.editing) { toggleChainTrail(id); return; }
   /* v6.6: tapping the already-selected trail (card or map line)
      unselects it instead of re-selecting. */
   if (state.selectedId === id) { deselectTrail(); return; }
@@ -2493,6 +2612,12 @@ function enterPackMode(pack) {
   state.activePackId = pack.id;
   document.body.classList.add("pack-mode");
 
+  /* v6.8: satellite photos are not in a pack, so the Satellite
+     button goes away while a saved area is in use — no offering a
+     view the app cannot show. It comes back on exit. */
+  var satBtnEl = document.getElementById("satBtn");
+  if (satBtnEl) satBtnEl.style.display = "none";
+
   /* Online tiles off, pack drawing on. The geolocation control's
      own layers are not in either list, so GPS keeps working. */
   for (var i = 0; i < baseLayerIds.length; i++) setLayerVis(baseLayerIds[i], "none");
@@ -2534,6 +2659,10 @@ function exitPackMode() {
   state.mode = "online";
   state.activePackId = null;
   document.body.classList.remove("pack-mode");
+
+  /* v6.8: the Satellite button returns with the online map. */
+  var satBtnEl2 = document.getElementById("satBtn");
+  if (satBtnEl2) satBtnEl2.style.display = "";
 
   for (var i = 0; i < baseLayerIds.length; i++) setLayerVis(baseLayerIds[i], "visible");
   for (var j = 0; j < PACK_LAYER_IDS.length; j++) setLayerVis(PACK_LAYER_IDS[j], "none");
@@ -4971,6 +5100,18 @@ function onTrailSelected(id) {
   var feature = findFeature(id);
   if (!feature) { clearTrailhead(); return; }
 
+  /* v6.8: a chain belongs to its anchor trail. Selecting a different
+     trail retires it; selecting the anchor restores a saved route. */
+  if (typeof chain !== "undefined" && !chain.editing &&
+      chain.anchorId !== null && chain.anchorId !== id) {
+    clearChainState();
+  }
+  if (typeof chain !== "undefined" && !chain.editing && chain.anchorId === null &&
+      feature.geometry && feature.geometry.coordinates) {
+    var savedRoute = findRouteRecord(featureFingerprint(feature));
+    if (savedRoute) attachChainFromRecord(savedRoute, feature);
+  }
+
   state.trailheadLabel = feature.properties.name || "Trailhead";
   /* v6.3 preview: a walking trail says so right in its detail head. */
   els.tdName.innerHTML = escapeHtml(feature.properties.name || "Unnamed track") +
@@ -5006,6 +5147,7 @@ function applyTrailhead() {
   els.dirBtn.href = directionsUrlFor(coord);
   els.trailDetail.classList.add("ready");
   refreshSaveBtn();  /* v6.7 */
+  refreshChainSendTargets();  /* v6.8: a chain's road start outranks the trailhead */
 }
 
 function computeTrailhead(feature, done) {
@@ -5072,6 +5214,8 @@ function clearTrailhead() {
      toggle, deselect) also retires a shown saved trail — no stale
      lines are left behind. */
   clearShownSaved();
+  /* v6.8: and any route-to-a-road chain goes with the selection. */
+  if (typeof clearChainState === "function") clearChainState();
   state.trailhead = null;
   state.trailheadFor = null;
   state.trailheadSeq++;
@@ -5082,11 +5226,24 @@ function clearTrailhead() {
 
 /* ---------------- Send to phone (QR) ---------------- */
 
+/* v6.8: a chain's Send borrows this modal with its own payload —
+   the road start instead of the trailhead. {coord, label, hint}. */
+var qrPayload = null;
+
 function openQrModal() {
-  if (!state.trailhead) return;
-  var url = spotUrlFor(state.trailhead, state.trailheadLabel);
+  var pt = state.trailhead, label = state.trailheadLabel, hint = null;
+  if (qrPayload) {
+    pt = qrPayload.coord; label = qrPayload.label; hint = qrPayload.hint;
+    qrPayload = null;
+  }
+  if (!pt) return;
+  if (els.qrHint) {
+    els.qrHint.textContent = hint ||
+      "Point your phone's camera at the code — RoadWatch opens at the trailhead.";
+  }
+  var url = spotUrlFor(pt, label);
   els.qrCoords.textContent =
-    fmtCoord(state.trailhead[1]) + ", " + fmtCoord(state.trailhead[0]);
+    fmtCoord(pt[1]) + ", " + fmtCoord(pt[0]);
 
   els.qrCanvasWrap.innerHTML = "";
   try {
@@ -5122,6 +5279,543 @@ function openQrModal() {
 }
 
 function closeQrModal() { els.qrModal.hidden = true; }
+
+/* ================================================================
+   v6.8 — Route to a road: chain trails to a real road, send the
+   road, save the chain as one route.
+
+   Born from a field failure (Dec 28, 2026): a trailhead pin on the
+   east shore of Alouette Lake sent RoadWatchNav to the west shore,
+   because no road reaches that shore — the trail's real access is
+   a chain of tracks running down to Blue Mountain Crescent. So:
+   the user taps trails to build a chain from the trail they want
+   to the road they choose; Send to my phone then sends the point
+   where the chain meets that road (a place a car can actually be
+   routed to), and the chain saves as one route under
+   "trailwatch.routes.v1".
+   ================================================================ */
+
+var ROUTES_KEY = "trailwatch.routes.v1";
+var ROUTES_MAX = 20;
+var CHAIN_ROAD_TOL_KM = 0.06;  /* a chain point within 60 m of a road reaches it */
+
+var chain = {
+  editing: false,      /* taps toggle membership instead of selecting */
+  anchorId: null,      /* trail id the chain belongs to (-1: drawn only) */
+  members: {},         /* key -> {id, name, lengthKm, coords} */
+  order: [],           /* member keys, anchor first */
+  candidates: [],      /* [{name, coord, distKm}] roads reached */
+  chosenName: null,    /* road name the user picked */
+  access: null,        /* {coord, roadName} once a road is reached */
+  roadsState: "idle",  /* idle | checking | ok | offline */
+  seq: 0,              /* guards async road checks */
+  attachedRid: null    /* saved-route record attached, if any */
+};
+var accessMarker = null;
+
+function chainKeyForFeature(f) { return "f" + f.properties.id; }
+
+function chainMemberFromFeature(f) {
+  return {
+    id: f.properties.id,
+    name: f.properties.name || "",
+    lengthKm: f.properties.lengthKm || 0,
+    coords: f.geometry.coordinates
+  };
+}
+
+function chainMembers() {
+  var out = [];
+  for (var i = 0; i < chain.order.length; i++) {
+    var m = chain.members[chain.order[i]];
+    if (m) out.push(m);
+  }
+  return out;
+}
+
+function chainTotalKm() {
+  var t = 0, ms = chainMembers();
+  for (var i = 0; i < ms.length; i++) t += ms[i].lengthKm || 0;
+  return Math.round(t * 10) / 10;
+}
+
+function enterChainMode() {
+  var f = (state.selectedId !== null) ? findFeature(state.selectedId) : null;
+  if (!f) return;
+  if (!chain.editing && chain.anchorId !== state.selectedId) {
+    /* Fresh chain anchored on this trail. (A saved route for it was
+       already attached by onTrailSelected when anchorId matched.) */
+    chain.members = {}; chain.order = [];
+    chain.members[chainKeyForFeature(f)] = chainMemberFromFeature(f);
+    chain.order.push(chainKeyForFeature(f));
+    chain.anchorId = state.selectedId;
+    chain.candidates = []; chain.chosenName = null; chain.access = null;
+    chain.attachedRid = null;
+    chain.roadsState = "idle";
+  }
+  chain.editing = true;
+  refreshChainDrawing();
+  checkChainRoads();
+  renderChainBox();
+}
+
+function exitChainMode() {
+  chain.editing = false;
+  renderChainBox();
+}
+
+function toggleChainTrail(id) {
+  var f = findFeature(id);
+  if (!f) return;
+  var key = chainKeyForFeature(f);
+  if (chain.members[key]) {
+    if (id === chain.anchorId) return;  /* the anchor stays */
+    delete chain.members[key];
+    chain.order = chain.order.filter(function (k) { return k !== key; });
+  } else {
+    chain.members[key] = chainMemberFromFeature(f);
+    chain.order.push(key);
+  }
+  refreshChainDrawing();
+  checkChainRoads();
+  renderChainBox();
+}
+
+function refreshChainDrawing() {
+  var src = (typeof map !== "undefined" && map && map.getSource) ? map.getSource("chain") : null;
+  var ms = chainMembers();
+  var feats = [];
+  for (var i = 0; i < ms.length; i++) {
+    feats.push({ type: "Feature",
+      geometry: { type: "LineString", coordinates: ms[i].coords },
+      properties: {} });
+  }
+  if (src) src.setData({ type: "FeatureCollection", features: feats });
+  if (chain.access) showAccessMarker(chain.access.coord);
+  else if (accessMarker) accessMarker.remove();
+}
+
+function showAccessMarker(coord) {
+  if (!accessMarker) {
+    var el = document.createElement("div");
+    el.className = "accessPin";
+    el.title = "Route start (road)";
+    accessMarker = new maplibregl.Marker({ element: el, anchor: "center" });
+  }
+  accessMarker.setLngLat(coord).addTo(map);
+}
+
+function clearChainState() {
+  chain.editing = false;
+  chain.anchorId = null;
+  chain.members = {}; chain.order = [];
+  chain.candidates = []; chain.chosenName = null; chain.access = null;
+  chain.roadsState = "idle";
+  chain.seq++;
+  chain.attachedRid = null;
+  var src = (typeof map !== "undefined" && map && map.getSource) ? map.getSource("chain") : null;
+  if (src) src.setData({ type: "FeatureCollection", features: [] });
+  if (accessMarker) accessMarker.remove();
+  if (els.chainBox) els.chainBox.hidden = true;
+  if (els.tdRouteBtn) els.tdRouteBtn.classList.remove("on");
+}
+
+/* ---- Road check: does the chain reach a drivable road? ---- */
+
+function projToSeg(p, a, b) {
+  var kx = 111.195 * Math.cos(p[1] * Math.PI / 180), ky = 111.195;
+  var ax = (a[0] - p[0]) * kx, ay = (a[1] - p[1]) * ky;
+  var bx = (b[0] - p[0]) * kx, by = (b[1] - p[1]) * ky;
+  var dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+  var t = 0;
+  if (len2 > 0) t = -(ax * dx + ay * dy) / len2;
+  if (t < 0) t = 0; else if (t > 1) t = 1;
+  var cx = ax + t * dx, cy = ay + t * dy;
+  return { d: Math.sqrt(cx * cx + cy * cy),
+           point: [p[0] + cx / kx, p[1] + cy / ky] };
+}
+
+function buildChainRoadQuery(members) {
+  var s = 90, n = -90, w = 180, e = -180;
+  for (var i = 0; i < members.length; i++) {
+    var cs = members[i].coords;
+    for (var j = 0; j < cs.length; j++) {
+      if (cs[j][1] < s) s = cs[j][1];
+      if (cs[j][1] > n) n = cs[j][1];
+      if (cs[j][0] < w) w = cs[j][0];
+      if (cs[j][0] > e) e = cs[j][0];
+    }
+  }
+  var pad = 0.003;
+  var bbox = (s - pad) + "," + (w - pad) + "," + (n + pad) + "," + (e + pad);
+  return "[out:json][timeout:25];\n" +
+    "way[\"highway\"~\"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street|service|road)$\"](" + bbox + ");\n" +
+    "out geom;";
+}
+
+function chainRoadsFromPack() {
+  var pack = findPack(state.activePackId);
+  var roads = [];
+  if (pack && pack.baseFeatures) {
+    for (var i = 0; i < pack.baseFeatures.length; i++) {
+      var bf = pack.baseFeatures[i];
+      if (bf.properties.kind === "road" && bf.geometry.type === "LineString") {
+        roads.push({ name: bf.properties.name || "", coords: bf.geometry.coordinates });
+      }
+    }
+  }
+  return roads;
+}
+
+function findChainAccess(members, roads) {
+  /* Best (nearest) meeting point per distinct road. */
+  var byName = {};
+  for (var i = 0; i < members.length; i++) {
+    var cs = members[i].coords;
+    for (var j = 0; j < cs.length; j++) {
+      var p = cs[j];
+      for (var r = 0; r < roads.length; r++) {
+        var line = roads[r].coords;
+        for (var k = 1; k < line.length; k++) {
+          var pr = projToSeg(p, line[k - 1], line[k]);
+          if (pr.d <= CHAIN_ROAD_TOL_KM) {
+            var nm = roads[r].name || "";
+            if (!byName[nm] || pr.d < byName[nm].distKm) {
+              byName[nm] = { name: nm, coord: pr.point, distKm: pr.d };
+            }
+          }
+        }
+      }
+    }
+  }
+  var out = [];
+  for (var key in byName) if (byName.hasOwnProperty(key)) out.push(byName[key]);
+  out.sort(function (a, b) { return a.distKm - b.distKm; });
+  return out;
+}
+
+function applyChainCandidates(cands) {
+  chain.candidates = cands;
+  chain.roadsState = "ok";
+  if (!cands.length) { chain.access = null; chain.chosenName = null; }
+  else {
+    var pick = null;
+    for (var i = 0; i < cands.length; i++) {
+      if (cands[i].name === chain.chosenName) { pick = cands[i]; break; }
+    }
+    if (!pick) { pick = cands[0]; chain.chosenName = pick.name; }
+    chain.access = { coord: pick.coord, roadName: pick.name };
+  }
+  refreshChainDrawing();
+  renderChainBox();
+  refreshChainSendTargets();
+}
+
+function checkChainRoads() {
+  var ms = chainMembers();
+  if (!ms.length) return;
+  var seq = ++chain.seq;
+  if (state.mode === "pack") {
+    applyChainCandidates(findChainAccess(ms, chainRoadsFromPack()));
+    return;
+  }
+  chain.roadsState = "checking";
+  renderChainBox();
+  overpassFetch(buildChainRoadQuery(ms), 30000)
+    .then(function (json) {
+      if (seq !== chain.seq) return;
+      var roads = [];
+      var elements = (json && json.elements) ? json.elements : [];
+      for (var i = 0; i < elements.length; i++) {
+        var el = elements[i];
+        if (el.type !== "way" || !el.geometry || el.geometry.length < 2) continue;
+        roads.push({ name: (el.tags && el.tags.name) || "",
+          coords: el.geometry.map(function (p) { return [p.lon, p.lat]; }) });
+      }
+      applyChainCandidates(findChainAccess(ms, roads));
+    })
+    .catch(function () {
+      if (seq !== chain.seq) return;
+      chain.roadsState = "offline";
+      chain.candidates = []; chain.access = null;
+      refreshChainDrawing();
+      renderChainBox();
+      refreshChainSendTargets();
+    });
+}
+
+/* ---- The chain box ---- */
+
+function renderChainBox() {
+  if (!els.chainBox) return;
+  var has = chain.anchorId !== null && chain.order.length > 0;
+  els.chainBox.hidden = !has;
+  if (els.tdRouteBtn) els.tdRouteBtn.classList.toggle("on", chain.editing);
+  if (!has) return;
+  var ms = chainMembers();
+  var txt = "";
+  if (chain.editing) {
+    txt = "Building your route: tap trails on the map to add or remove them. ";
+  }
+  txt += ms.length + (ms.length === 1 ? " trail" : " trails") + " · " +
+    fmtLength(chainTotalKm()) + " of trail. ";
+  if (chain.roadsState === "checking") txt += "Checking for a road…";
+  else if (chain.roadsState === "offline") txt += "The road check needs a connection — the route still saves, and its start point can be set when you have signal.";
+  else if (chain.access) {
+    txt += "Reaches " + (chain.access.roadName || "an unnamed road") +
+      " — Send and Directions now start the route where it meets the road.";
+  } else {
+    txt += "No road reached yet — keep adding trails toward a road.";
+  }
+  els.chainText.textContent = txt;
+
+  els.chainRoads.innerHTML = "";
+  if (chain.candidates.length > 1) {
+    for (var i = 0; i < chain.candidates.length; i++) {
+      (function (cand) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "roadChip" + (chain.chosenName === cand.name ? " on" : "");
+        b.textContent = cand.name || "Unnamed road";
+        b.addEventListener("click", function () {
+          chain.chosenName = cand.name;
+          chain.access = { coord: cand.coord, roadName: cand.name };
+          refreshChainDrawing();
+          renderChainBox();
+          refreshChainSendTargets();
+        });
+        els.chainRoads.appendChild(b);
+      })(chain.candidates[i]);
+    }
+  }
+
+  if (els.chainSendBtn) els.chainSendBtn.style.display = chain.access ? "" : "none";
+  if (els.chainDoneBtn) els.chainDoneBtn.style.display = chain.editing ? "" : "none";
+  var sel = (state.selectedId !== null) ? findFeature(state.selectedId) : null;
+  var rec = sel ? findRouteRecord(featureFingerprint(sel)) : null;
+  if (els.chainSaveBtn) {
+    els.chainSaveBtn.textContent = rec ? "Route saved" : "Save route";
+    els.chainSaveBtn.classList.toggle("saved", !!rec);
+  }
+}
+
+/* Directions follows the chain's road start when one is set. */
+function refreshChainSendTargets() {
+  if (!chain.access) return;
+  if (state.selectedId === null || chain.anchorId !== state.selectedId) return;
+  els.dirBtn.href = directionsUrlFor(chain.access.coord);
+}
+
+function openChainQr() {
+  if (!chain.access) return;
+  qrPayload = {
+    coord: chain.access.coord,
+    label: chain.access.roadName || "Route start",
+    hint: "Point your phone's camera at the code — RoadWatch opens where your route meets " +
+      (chain.access.roadName || "the road") + ". The trail route itself stays in TrailWatch."
+  };
+  openQrModal();
+}
+
+/* ---- Saved routes (trailwatch.routes.v1) ---- */
+
+function loadRoutes() {
+  try {
+    var raw = localStorage.getItem(ROUTES_KEY);
+    var arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+function storeRoutes(list) {
+  try { localStorage.setItem(ROUTES_KEY, JSON.stringify(list)); }
+  catch (e) { /* routes just will not persist */ }
+}
+function findRouteRecord(fp, list) {
+  list = list || loadRoutes();
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].anchorFp === fp) return list[i];
+  }
+  return null;
+}
+
+function onChainSaveBtn() {
+  var f = (state.selectedId !== null) ? findFeature(state.selectedId) : null;
+  if (!f || !chain.order.length) return;
+  var fp = featureFingerprint(f);
+  var list = loadRoutes();
+  var existing = findRouteRecord(fp, list);
+  if (!existing && list.length >= ROUTES_MAX) {
+    window.alert("Your saved-routes list is full (" + ROUTES_MAX + ") — remove one first.");
+    return;
+  }
+  var ms = chainMembers();
+  var recMembers = [];
+  for (var i = 0; i < ms.length; i++) {
+    recMembers.push({
+      name: ms[i].name || "",
+      lengthKm: ms[i].lengthKm || 0,
+      coords: ms[i].coords.map(function (c) {
+        return [Math.round(c[0] * 1e6) / 1e6, Math.round(c[1] * 1e6) / 1e6];
+      })
+    });
+  }
+  var pack = (state.mode === "pack") ? findPack(state.activePackId) : null;
+  var rec = {
+    rid: existing ? existing.rid : Date.now(),
+    anchorFp: fp,
+    anchorName: f.properties.name || "",
+    members: recMembers,
+    totalKm: chainTotalKm(),
+    access: chain.access ? { coord: chain.access.coord, roadName: chain.access.roadName } : null,
+    savedAt: Date.now(),
+    fromPack: pack ? pack.name : null
+  };
+  if (existing) {
+    list = list.map(function (r) { return r.rid === existing.rid ? rec : r; });
+  } else {
+    list.unshift(rec);
+  }
+  chain.attachedRid = rec.rid;
+  storeRoutes(list);
+  renderSavedRoutes();
+  renderChainBox();
+}
+
+function attachChainFromRecord(rec, anchorFeature) {
+  chain.members = {}; chain.order = [];
+  for (var i = 0; i < rec.members.length; i++) {
+    var key = "saved" + i;
+    chain.members[key] = {
+      id: null, name: rec.members[i].name || "",
+      lengthKm: rec.members[i].lengthKm || 0, coords: rec.members[i].coords
+    };
+    chain.order.push(key);
+  }
+  /* The anchor, when it is in the current list, rides as its live
+     feature so editing and the trailhead work on the real trail. */
+  if (anchorFeature) {
+    var akey = chainKeyForFeature(anchorFeature);
+    var am = chainMemberFromFeature(anchorFeature);
+    var replaced = false;
+    for (var j = 0; j < chain.order.length; j++) {
+      var mm = chain.members[chain.order[j]];
+      if (mm && mm.coords.length && am.coords.length &&
+          Math.abs(mm.coords[0][0] - am.coords[0][0]) < 1e-5 &&
+          Math.abs(mm.coords[0][1] - am.coords[0][1]) < 1e-5) {
+        delete chain.members[chain.order[j]];
+        chain.order[j] = akey;
+        chain.members[akey] = am;
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) {
+      chain.members[akey] = am;
+      chain.order.unshift(akey);
+    }
+    chain.anchorId = anchorFeature.properties.id;
+  }
+  chain.attachedRid = rec.rid;
+  chain.access = rec.access ? { coord: rec.access.coord, roadName: rec.access.roadName } : null;
+  chain.candidates = chain.access ?
+    [{ name: chain.access.roadName, coord: chain.access.coord, distKm: 0 }] : [];
+  chain.chosenName = chain.access ? chain.access.roadName : null;
+  chain.roadsState = chain.access ? "ok" : "idle";
+  refreshChainDrawing();
+  renderChainBox();
+  refreshChainSendTargets();
+  /* A restored route with no road yet re-checks in the background. */
+  if (!chain.access) checkChainRoads();
+}
+
+function renderSavedRoutes() {
+  if (!els.routesList) return;
+  var list = loadRoutes();
+  list.sort(function (a, b) { return b.savedAt - a.savedAt; });
+  if (!list.length) {
+    els.routesList.innerHTML = '<div class="savedEmpty">No saved routes yet — open a trail, tap ' +
+      'Route to a road, chain trails to a road and save the route here.</div>';
+    return;
+  }
+  var html = '<div class="savedHead">Saved routes</div>';
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    var name = r.anchorName ? escapeHtml(r.anchorName) : "Unnamed track";
+    var meta = r.members.length + (r.members.length === 1 ? " trail" : " trails") +
+      " · " + fmtLength(r.totalKm) + " of trail · to " +
+      (r.access ? escapeHtml(r.access.roadName || "an unnamed road") : "no road yet");
+    var when = "Saved " + fmtDate(r.savedAt) +
+      (r.fromPack ? " · from " + escapeHtml(r.fromPack) : "");
+    html +=
+      '<div class="packItem savedItem">' +
+        '<div class="pname">' + name + ' <span class="chip Route">Route</span></div>' +
+        '<div class="pmeta">' + meta + "</div>" +
+        '<div class="pmeta">' + when + "</div>" +
+        '<div class="packBtns">' +
+          '<button class="packBtn" type="button" data-route-show="' + r.rid + '">Show</button>' +
+          '<button class="packBtn" type="button" data-route-remove="' + r.rid + '">Remove</button>' +
+        "</div>" +
+      "</div>";
+  }
+  els.routesList.innerHTML = html;
+  var shows = els.routesList.querySelectorAll("[data-route-show]");
+  for (var s = 0; s < shows.length; s++) {
+    shows[s].addEventListener("click", function () {
+      showSavedRoute(Number(this.getAttribute("data-route-show")));
+    });
+  }
+  var rems = els.routesList.querySelectorAll("[data-route-remove]");
+  for (var t = 0; t < rems.length; t++) {
+    rems[t].addEventListener("click", function () {
+      removeSavedRoute(Number(this.getAttribute("data-route-remove")));
+    });
+  }
+}
+
+function showSavedRoute(rid) {
+  var rec = null, list = loadRoutes();
+  for (var i = 0; i < list.length; i++) if (list[i].rid === rid) rec = list[i];
+  if (!rec) return;
+  setPanelTab("trails");
+  var anchor = null;
+  for (var j = 0; j < state.features.length; j++) {
+    if (featureFingerprint(state.features[j]) === rec.anchorFp) {
+      anchor = state.features[j]; break;
+    }
+  }
+  if (anchor) {
+    if (state.selectedId === anchor.properties.id) {
+      attachChainFromRecord(rec, anchor);
+    } else {
+      /* The selection machinery attaches the route itself. */
+      selectTrail(anchor.properties.id, false);
+    }
+  } else {
+    attachChainFromRecord(rec, null);
+    chain.anchorId = -1;  /* drawn, but tied to no live selection */
+    renderChainBox();
+  }
+  var b = new maplibregl.LngLatBounds();
+  for (var k = 0; k < rec.members.length; k++) {
+    var cs = rec.members[k].coords;
+    for (var m = 0; m < cs.length; m++) b.extend(cs[m]);
+  }
+  if (rec.access) b.extend(rec.access.coord);
+  map.fitBounds(b, { padding: 60, maxZoom: 15, duration: 700 });
+}
+
+function removeSavedRoute(rid) {
+  var list = loadRoutes();
+  var rec = null;
+  for (var i = 0; i < list.length; i++) if (list[i].rid === rid) rec = list[i];
+  if (!rec) return;
+  if (!window.confirm("Remove this saved route (" +
+      (rec.anchorName || "Unnamed track") + ")?")) return;
+  storeRoutes(list.filter(function (r) { return r.rid !== rid; }));
+  if (chain.attachedRid === rid) clearChainState();
+  renderSavedRoutes();
+  renderChainBox();
+}
 
 /* ---------------- Follow-me (Start / Stop) ---------------- */
 
@@ -5340,6 +6034,13 @@ els.sendBtn.addEventListener("click", openQrModal);
 els.qrCloseBtn.addEventListener("click", closeQrModal);
 els.tdCloseBtn.addEventListener("click", deselectTrail);  /* v6.6 */
 if (els.tdSaveBtn) els.tdSaveBtn.addEventListener("click", onSaveBtnTapped);  /* v6.7 */
+if (els.tdRouteBtn) els.tdRouteBtn.addEventListener("click", function () {
+  if (chain.editing) exitChainMode(); else enterChainMode();
+});  /* v6.8 */
+if (els.chainSendBtn) els.chainSendBtn.addEventListener("click", openChainQr);
+if (els.chainSaveBtn) els.chainSaveBtn.addEventListener("click", onChainSaveBtn);
+if (els.chainDoneBtn) els.chainDoneBtn.addEventListener("click", exitChainMode);
+if (els.chainClearBtn) els.chainClearBtn.addEventListener("click", function () { clearChainState(); });
 els.qrModal.addEventListener("click", function (e) {
   if (e.target === els.qrModal) closeQrModal();
 });
@@ -5577,6 +6278,7 @@ function renderSavedTrails() {
       });
     })(btns[k]);
   }
+  renderSavedRoutes();  /* v6.8: saved routes ride the same refresh */
 }
 
 /* Draw a saved trail and open its detail card. Everything comes

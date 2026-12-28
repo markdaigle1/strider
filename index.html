@@ -188,6 +188,16 @@
     min-height:0;
   }
   .tabBody[hidden]{ display:none; }
+  /* v6.12: with a trail open, the Trails tab scrolls as one column and
+     the trail list steps aside. Before, the detail card and the route
+     box were fixed blocks above the list's own scroll area, so a tall
+     card pushed the route box's lower buttons off the bottom of the
+     panel with no way to scroll to them (Mark, Dec 28). */
+  #tabTrails.detail-open{
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+  #tabTrails.detail-open #cards{ display:none; }
   #downloadBox{
     flex:0 0 auto;
     padding:12px 16px;
@@ -1235,7 +1245,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.11";
+var APP_VERSION = "v6.12";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
@@ -5126,6 +5136,7 @@ function onTrailSelected(id) {
   els.tdName.innerHTML = escapeHtml(feature.properties.name || "Unnamed track") +
     (feature.properties.cls === "foot" ? ' <span class="chip Foot">On foot</span>' : "");
   els.trailDetail.hidden = false;
+  if (els.tabTrails) els.tabTrails.classList.add("detail-open");  /* v6.12: the tab becomes the scroller while a trail is open */
   syncTrailsEmpty();
   els.trailDetail.classList.remove("ready");
   els.tdHead.textContent = "Finding the end nearest a road…";
@@ -5230,6 +5241,7 @@ function clearTrailhead() {
   state.trailheadSeq++;
   if (trailheadMarker) trailheadMarker.remove();
   if (els.trailDetail) els.trailDetail.hidden = true;
+  if (els.tabTrails) els.tabTrails.classList.remove("detail-open");  /* v6.12 */
   syncTrailsEmpty();
 }
 

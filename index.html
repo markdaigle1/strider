@@ -774,7 +774,7 @@
     touch-action:manipulation;
   }
 
-  /* ---------- v6.14: first-open disclaimer gate ---------- */
+  /* ---------- v6.15: first-open disclaimer gate ---------- */
   #termsGate{
     position:fixed;
     inset:0;
@@ -809,7 +809,20 @@
   }
   .termsText p{ margin:0 0 12px; }
   .termsText p:last-child{ margin-bottom:0; }
+  .termsWait{
+    margin-top:18px;
+    min-height:52px;
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    font-size:14.5px;
+    color:var(--text-dim);
+  }
+  .termsWait[hidden]{ display:none; }
   .termsBtns{ display:flex; gap:12px; margin-top:18px; flex:0 0 auto; }
+  .termsBtns[hidden]{ display:none; }
   .termsBtns button{
     flex:1 1 0;
     min-height:52px;
@@ -1163,7 +1176,8 @@
       <p>You are responsible for your own safety: check conditions and closures before you go, make sure you have permission to be on the land you cross, and carry the gear the trip needs. Aiglon Software is not liable for injury, loss, or damage arising from the use of this app.</p>
       <p>By tapping I Agree, you accept these terms and take responsibility for your own use of TrailWatch.</p>
     </div>
-    <div class="termsBtns">
+    <div class="termsWait" id="termsWait">Please read -- you can continue in 5 seconds</div>
+    <div class="termsBtns" id="termsBtns" hidden>
       <button id="termsDeclineBtn" type="button">Decline</button>
       <button id="termsAgreeBtn" type="button">I Agree</button>
     </div>
@@ -1175,14 +1189,42 @@
 </div>
 <script>
 "use strict";
-/* v6.14 disclaimer gate: shown on EVERY open, no remembered
+/* v6.15 disclaimer gate: shown on EVERY open, no remembered
    acceptance, nothing stored. Self-contained on purpose -- it
    must work even if the map library or the main app script
-   fails to load, and it needs no network. */
+   fails to load, and it needs no network. The I Agree / Decline
+   buttons stay hidden for the first 5 seconds of every showing
+   (including re-reads) behind a countdown line, so the terms
+   get a real chance to be read. */
 (function () {
   var gate = document.getElementById("termsGate");
   var termsBox = document.getElementById("termsBox");
   var closedBox = document.getElementById("closedBox");
+  var waitEl = document.getElementById("termsWait");
+  var btnsEl = document.getElementById("termsBtns");
+  var timer = null;
+  function waitLine(left) {
+    waitEl.textContent = "Please read -- you can continue in " + left +
+      (left === 1 ? " second" : " seconds");
+  }
+  function startWait() {
+    var left = 5;
+    btnsEl.hidden = true;
+    waitEl.hidden = false;
+    waitLine(left);
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(timer);
+        timer = null;
+        waitEl.hidden = true;
+        btnsEl.hidden = false;
+      } else {
+        waitLine(left);
+      }
+    }, 1000);
+  }
   document.getElementById("termsAgreeBtn").addEventListener("click", function () {
     gate.hidden = true;
   });
@@ -1193,7 +1235,9 @@
   document.getElementById("termsAgainBtn").addEventListener("click", function () {
     closedBox.hidden = true;
     termsBox.hidden = false;
+    startWait();
   });
+  startWait();
 })();
 </script>
 
@@ -1359,7 +1403,7 @@ var SURREY = [-122.85, 49.19]; /* lng, lat */
 
 /* App version: shown at the top right of the header banner.
    Bump this one constant when a new build ships. */
-var APP_VERSION = "v6.14";
+var APP_VERSION = "v6.15";
 
 /* Search-area cap: Overpass chokes on huge bounding boxes, so if the
    visible map spans more country than this, we ask the user to zoom in. */
